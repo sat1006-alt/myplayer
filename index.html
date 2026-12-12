@@ -31,6 +31,8 @@ main{padding:10px 14px;max-width:820px;margin:0 auto}
 .alb .t small{display:block;color:var(--sub);font-size:12px}
 .alb button{min-height:36px;padding:0 10px;flex:none}
 .yr input{width:84px}
+.trk{padding:2px 0 8px 32px;border-bottom:1px solid var(--line)}
+.trk a{display:block;padding:8px 4px;font-size:14px;color:inherit;text-decoration:none;border-bottom:1px dashed var(--line)}
 #bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:8px 14px calc(8px + env(safe-area-inset-bottom));z-index:6}
 #now{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #now small{color:var(--sub)}
@@ -290,7 +292,7 @@ function renderArtist(reset){
   $('types').innerHTML=TYPES.filter(t=>cnt[t[0]]).map(t=>`<button class="chip ${sel.types.has(t[0])?'on':''}" data-t="${t[0]}">${t[1]} ${cnt[t[0]]}</button>`).join('');
   if(reset)for(const b of al)b.chk=inSel(b);
   const lbl=Object.fromEntries(TYPES);
-  $('albums').innerHTML=al.map(b=>`<div class="alb"><input type="checkbox" data-b="${esc(b.key)}" ${b.chk?'checked':''}><div class="t">${esc(b.name)}<small data-ty="${esc(b.key)}">${b.year||'発売年No data'}・<u>${lbl[b.type]}</u>・${b.tracks.length}曲</small></div><button data-pa="${esc(b.key)}">▶</button></div>`).join('');
+  $('albums').innerHTML=al.map(b=>`<div class="alb"><input type="checkbox" data-b="${esc(b.key)}" ${b.chk?'checked':''}><div class="t"><span data-op="${esc(b.key)}" style="cursor:pointer">${b.open?'▾':'▸'} ${esc(b.name)}</span><small data-ty="${esc(b.key)}">${b.year||'発売年No data'}・<u>${lbl[b.type]}</u>・${b.tracks.length}曲</small></div><button data-pa="${esc(b.key)}">▶</button></div>`+(b.open?'<div class="trk">'+b.tracks.map((p,i)=>`<a href="#" data-tr="${esc(b.key)}" data-i="${i}">${esc(meta(p).title)}</a>`).join('')+'</div>':'')).join('');
   info();
 }
 function info(){const c=[...cur.albums.values()].filter(b=>b.chk);$('selInfo').textContent=`${c.length}枚・${c.reduce((s,b)=>s+b.tracks.length,0)}曲を選択中`}
@@ -349,6 +351,8 @@ $('bYr').onclick=()=>{sel.y1=+$('y1').value||null;sel.y2=+$('y2').value||null;re
 $('albums').onclick=e=>{
   const c=e.target.closest('[data-b]');if(c){cur.albums.get(c.dataset.b).chk=c.checked;info();return}
   const p=e.target.closest('[data-pa]');if(p){start(cur.albums.get(p.dataset.pa).tracks,false);return}
+  const op=e.target.closest('[data-op]');if(op){const b=cur.albums.get(op.dataset.op);b.open=!b.open;renderArtist(false);return}
+  const tr=e.target.closest('[data-tr]');if(tr){e.preventDefault();const b=cur.albums.get(tr.dataset.tr);queue=b.tracks.slice();playAt(+tr.dataset.i);return}
   const ty=e.target.closest('[data-ty]');if(ty)cycleType(cur.albums.get(ty.dataset.ty));
 };
 async function cycleType(b){
