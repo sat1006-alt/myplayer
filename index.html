@@ -80,7 +80,7 @@ textarea{width:100%;height:160px;font:12px ui-monospace,monospace;border-radius:
   <div id="vArtist" class="hide">
     <div class="row"><button id="bBack">← 一覧</button><h2 id="aName" style="margin:0;flex:1;font-size:20px"></h2></div>
     <div class="card">
-      <div class="msg">種類（押して切り替え）</div>
+      <div class="msg">種類（押して切り替え）。アルバムの種類が違うときは、下線の付いた種類名を押すと変えられます</div>
       <div class="chips" id="types"></div>
       <div id="eraWrap" class="hide"><div class="msg">時代</div><div class="chips" id="eras"></div></div>
       <div class="row yr"><span class="msg">発売年</span><input id="y1" inputmode="numeric" placeholder="から"><span>〜</span><input id="y2" inputmode="numeric" placeholder="まで"><button id="bYr">適用</button></div>
@@ -160,7 +160,7 @@ async function loadSettings(){
 
 /* ---- 曲の一覧 ---- */
 let files=new Map(); // path_lower -> path_display
-let model=null, settings={};
+let model=null, settings={}, tov={};
 function rel(p){const a=p.split('/').filter(Boolean);return a.slice(ROOT.split('/').filter(Boolean).length)}
 function apply(entries){
   for(const e of entries){
@@ -208,7 +208,7 @@ async function addPending(d){
 function yearOf(s){let m=s.match(/^\s*[\[(]?((?:19|20)\d\d)/)||s.match(/[\[(（]((?:19|20)\d\d)[\])）.\-\/]/)||s.match(/(?:^|\D)((?:19[5-9]|20[0-3])\d)(?:\D|$)/);return m?+m[1]:null}
 function typeOf(name,tracks,discs){
   const n=name.toLowerCase();
-  if(/\bbox\b|boxset|box set|ボックス|\b([4-9]|\d\d)\s*cd\b|complete (studio|albums|recordings)|the complete/.test(n)||discs>=4||tracks>=60)return 'box';
+  if(discs>=4||tracks>=60||((/\bbox\b|boxset|box set|ボックス|\b([4-9]|\d\d)\s*cd\b|complete (studio|albums|recordings)|the complete/.test(n))&&(tracks>=25||discs>=3)))return 'box';
   if(/(?:^|[-–(\[:.]\s*)live\b|\blive (?:at|in|from|on|and|&|era|\d)|\blive\s*[)\]]|\blive$|\(live|in concert|unplugged|ライヴ|ライブ|武道館|at budokan|comes alive|bootleg/.test(n))return 'live';
   if(/best of|the best|greatest|hits|collection|anthology|essential|singles|ベスト|compilation|the very|retrospective/.test(n))return 'comp';
   if(/single|\bep\b|シングル|7''|7"|maxi/.test(n)||tracks<=4)return 'single';
@@ -226,7 +226,7 @@ function build(){
     al.names[bn]=(al.names[bn]||0)+1;al.tracks.push(p);if(a.length>=4)al.subs.add(a[2].toLowerCase());
   }
   const top=o=>Object.entries(o).sort((x,y)=>y[1]-x[1]||(/[A-Z]/.test(y[0][0])-/[A-Z]/.test(x[0][0])))[0][0];
-  const ov=settings.types||{};
+  const ov={...(settings.types||{}),...tov};
   const disc=/^(cd|disc|disk|dvd|vol|volume|side|part)\s*[.\-_]?\s*\d|^\d+$|^cd\d|^(disc|disk|cd)\s*[a-z]$/i;
   const box=/^(studio|studio albums?|albums?|original albums?|live|live albums?|box|box ?sets?|singles?|eps?|best|compilations?|others?|misc|ライブ|アルバム|シングル)$/i;
   const hint=n=>/live|ライブ/i.test(n)?'live':/box/i.test(n)?'box':/single|^eps?$|シングル/i.test(n)?'single':/best|compilation/i.test(n)?'comp':null;
@@ -282,7 +282,7 @@ function renderArtist(reset){
   $('types').innerHTML=TYPES.filter(t=>cnt[t[0]]).map(t=>`<button class="chip ${sel.types.has(t[0])?'on':''}" data-t="${t[0]}">${t[1]} ${cnt[t[0]]}</button>`).join('');
   if(reset)for(const b of al)b.chk=inSel(b);
   const lbl=Object.fromEntries(TYPES);
-  $('albums').innerHTML=al.map(b=>`<div class="alb"><input type="checkbox" data-b="${esc(b.key)}" ${b.chk?'checked':''}><div class="t">${esc(b.name)}<small>${b.year||'発売年No data'}・${lbl[b.type]}・${b.tracks.length}曲</small></div><button data-pa="${esc(b.key)}">▶</button></div>`).join('');
+  $('albums').innerHTML=al.map(b=>`<div class="alb"><input type="checkbox" data-b="${esc(b.key)}" ${b.chk?'checked':''}><div class="t">${esc(b.name)}<small data-ty="${esc(b.key)}">${b.year||'発売年No data'}・<u>${lbl[b.type]}</u>・${b.tracks.length}曲</small></div><button data-pa="${esc(b.key)}">▶</button></div>`).join('');
   info();
 }
 function info(){const c=[...cur.albums.values()].filter(b=>b.chk);$('selInfo').textContent=`${c.length}枚・${c.reduce((s,b)=>s+b.tracks.length,0)}曲を選択中`}
@@ -335,8 +335,15 @@ $('eras').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const er
 $('bYr').onclick=()=>{sel.y1=+$('y1').value||null;sel.y2=+$('y2').value||null;renderArtist(true)};
 $('albums').onclick=e=>{
   const c=e.target.closest('[data-b]');if(c){cur.albums.get(c.dataset.b).chk=c.checked;info();return}
-  const p=e.target.closest('[data-pa]');if(p)start(cur.albums.get(p.dataset.pa).tracks,false);
+  const p=e.target.closest('[data-pa]');if(p){start(cur.albums.get(p.dataset.pa).tracks,false);return}
+  const ty=e.target.closest('[data-ty]');if(ty)cycleType(cur.albums.get(ty.dataset.ty));
 };
+async function cycleType(b){
+  const ks=TYPES.map(t=>t[0]);b.type=ks[(ks.indexOf(b.type)+1)%ks.length];
+  const k=cur.name+'|'+b.name;tov[k]=b.type;await iset('tov',tov);
+  const p=(await iget('pending'))||{na:[],nb:[],gb:[]};p.tv=(p.tv||[]).filter(x=>x[0]!==k);p.tv.push([k,b.type]);await iset('pending',p);
+  b.chk=inSel(b);renderArtist(false);
+}
 const chosen=()=>[...cur.albums.values()].filter(b=>b.chk).sort((x,y)=>(x.year||9999)-(y.year||9999)).flatMap(b=>b.tracks);
 $('bShuf').onclick=()=>{const t=chosen();t.length?start(t,true):alert0('アルバムが選ばれていません')};
 $('bSeq').onclick=()=>{const t=chosen();t.length?start(t,false):alert0('アルバムが選ばれていません')};
@@ -357,6 +364,7 @@ $('bDiff').onclick=async()=>{
   L.push('■新しいアーティスト（'+p.na.length+'）',...p.na);
   L.push('■新しいアルバム（'+p.nb.length+'）',...p.nb.map(v=>v[0]+' / '+v[1]));
   L.push('■消えたアルバム（'+p.gb.length+'）',...p.gb.map(v=>v[0]+' / '+v[1]));
+  const lb=Object.fromEntries(TYPES);L.push('■種類を手直ししたアルバム（'+(p.tv||[]).length+'）',...(p.tv||[]).map(v=>v[0].replace('|',' / ')+' → '+lb[v[1]]));
   $('diffTxt').value=L.join('\n');show('diffBox',1);
 };
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('diffTxt').value);$('bCopy').textContent='コピーしました'}catch(e){$('diffTxt').select();$('bCopy').textContent='選択したのでコピーしてください'}};
@@ -365,7 +373,7 @@ $('bScan').onclick=async()=>{$('bScan').disabled=true;try{await fullScan();show(
 function needLogin(){show('vLogin',1);show('vScan',0)}
 
 async function ready(){
-  settings=await loadSettings();
+  settings=await loadSettings();tov=(await iget('tov'))||{};
   const arr=await iget('files');files=new Map((arr||[]).map(p=>[p.toLowerCase(),p]));
   build();renderList();
   const qa=new URLSearchParams(location.search).get('a');
