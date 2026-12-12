@@ -48,7 +48,7 @@ textarea{width:100%;height:160px;font:12px ui-monospace,monospace;border-radius:
     <button id="bUpd">更新</button>
     <button id="bMenu">⋯</button>
   </div>
-  <input id="q" type="search" placeholder="アーティストを検索" autocomplete="off">
+  <input id="q" type="search" placeholder="アーティスト名・曲名で検索" autocomplete="off">
 </header>
 
 <main>
@@ -160,7 +160,7 @@ async function loadSettings(){
 
 /* ---- 曲の一覧 ---- */
 let files=new Map(); // path_lower -> path_display
-let model=null, settings={}, tov={};
+let model=null, settings={}, tov={}, songs=[], hits=[];
 function rel(p){const a=p.split('/').filter(Boolean);return a.slice(ROOT.split('/').filter(Boolean).length)}
 function apply(entries){
   for(const e of entries){
@@ -250,6 +250,11 @@ function build(){
     }
   }
   model=m;
+  songs=[];
+  for(const art of m.values())for(const al of art.albums.values())for(const p of al.tracks){
+    const f=p.slice(p.lastIndexOf('/')+1).replace(/\.[^.]+$/,'');
+    songs.push({p,t:f.replace(/^\s*(disc\s*\d+\s*[-_.]?\s*)?\d{1,3}\s*[-_.)]*\s*/i,''),a:art,b:al});
+  }
 }
 
 /* ---- 画面 ---- */
@@ -260,7 +265,10 @@ function renderList(){
   const arr=[...model.values()].filter(a=>!q||a.name.toLowerCase().includes(q)).sort((x,y)=>x.name.localeCompare(y.name,'ja'));
   let alb=0,tr=0;for(const a of model.values()){alb+=a.albums.size;for(const b of a.albums.values())tr+=b.tracks.length}
   $('stat').textContent=`アーティスト ${model.size} / アルバム ${alb} / 曲 ${tr}`;
-  $('list').innerHTML=arr.slice(0,400).map(a=>`<a href="#" data-k="${esc(a.key)}">${esc(a.name)}<small>${a.albums.size}枚</small></a>`).join('')+(arr.length>400?'<p class="msg">ほか '+(arr.length-400)+' 組。検索で絞ってください。</p>':'');
+  hits=q.length>=2?songs.filter(x=>x.t.toLowerCase().includes(q)).slice(0,100):[];
+  const lb=Object.fromEntries(TYPES);
+  const sh=hits.length?'<h3 style="margin:14px 0 4px;font-size:16px">曲 '+hits.length+(hits.length>=100?'件以上':'件')+'</h3><button class="p" id="bHitAll" style="margin-bottom:6px">この曲を全部再生</button>'+hits.map((x,i)=>`<a href="#" data-h="${i}">▶ ${esc(x.t)}<small>${esc(x.a.name)} / ${esc(x.b.name)}（${lb[x.b.type]}）</small></a>`).join('')+'<h3 style="margin:14px 0 4px;font-size:16px">アーティスト</h3>':'';
+  $('list').innerHTML=sh+arr.slice(0,400).map(a=>`<a href="#" data-k="${esc(a.key)}">${esc(a.name)}<small>${a.albums.size}枚</small></a>`).join('')+(arr.length>400?'<p class="msg">ほか '+(arr.length-400)+' 組。検索で絞ってください。</p>':'');
 }
 function openArtist(k){
   cur=model.get(k);if(!cur)return;
@@ -328,7 +336,12 @@ $('bPlay').onclick=()=>{if(qi<0)return;au.paused?au.play():au.pause()};
 $('bNext').onclick=()=>playAt(qi+1);
 $('bPrev').onclick=()=>au.currentTime>5?au.currentTime=0:playAt(Math.max(0,qi-1));
 $('q').oninput=()=>{if(!$('vArtist').classList.contains('hide')){show('vArtist',0);show('vList',1)}renderList()};
-$('list').onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();openArtist(a.dataset.k)};
+$('list').onclick=e=>{
+  if(e.target.id==='bHitAll'){start(hits.map(x=>x.p),false);return}
+  const a=e.target.closest('a');if(!a)return;e.preventDefault();
+  if(a.dataset.h!=null){start([hits[+a.dataset.h].p],false);return}
+  openArtist(a.dataset.k);
+};
 $('bBack').onclick=()=>{show('vArtist',0);show('vList',1)};
 $('types').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;sel.types.has(t)?sel.types.delete(t):sel.types.add(t);renderArtist(true)};
 $('eras').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const er=settings.eras[cur.name][+b.dataset.i];$('y1').value=er.from||'';$('y2').value=er.to||'';$('bYr').click()};
