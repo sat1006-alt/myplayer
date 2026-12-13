@@ -445,13 +445,14 @@ function openArtist(k){
 }
 function renderEras(){
   const eras=erasFor(cur.name);show('eraWrap',eras.length);
-  $('eras').innerHTML=eras.map((e,i)=>`<button class="chip ${sel.eras.has(i)?'on':''}" data-i="${i}">${e.mine?'★ ':e.auto?'':'◆ '}${esc(e.name)}<small>${esc(e.label||(e.albums?e.albums.length+'枚':(e.ranges||[[e.from,e.to]]).map(r=>(r[0]||'')+'–'+(r[1]||'')).join(', ')))}</small></button>`).join('');
+  $('eras').innerHTML=eras.map((e,i)=>`<button class="chip ${sel.eras.has(i)?'on':''}" data-i="${i}">${e.mine?'★ ':e.auto?'':e.parallel?'◇ ':'◆ '}${esc(e.name)}<small>${esc(e.label||(e.albums?e.albums.length+'枚':(e.ranges||[[e.from,e.to]]).map(r=>(r[0]||'')+'–'+(r[1]||'')).join(', ')))}</small></button>`).join('');
   show('eraDelRow',[...sel.eras].some(i=>eras[i]?.mine));
 }
 function inRanges(b,R){return !!b.year&&R.some(r=>(!r[0]||b.year>=r[0])&&(!r[1]||b.year<=r[1]))}
 function inSel(b){
   if(sel.eras.size){const E=erasFor(cur.name);return [...sel.eras].some(i=>{const er=E[i];if(!er)return false;if(er.albums)return er.albums.some(k=>keyMatch(k.includes('|')?k:norm(k)+'||',b));return sel.types.has(b.type)&&inRanges(b,er.ranges||[[er.from,er.to]])})}
   if(!sel.types.has(b.type))return false;
+  if(erasFor(cur.name).some(er=>er.parallel&&er.albums&&er.albums.some(k=>keyMatch(k.includes('|')?k:norm(k)+'||',b))))return false;
   const R=(sel.y1||sel.y2)?[[sel.y1,sel.y2]]:null;
   if(R){if(!b.year)return false;if(!R.some(r=>(!r[0]||b.year>=r[0])&&(!r[1]||b.year<=r[1])))return false}
   return true;
@@ -466,7 +467,7 @@ function renderArtist(reset){
   const used=new Set();curSecs=[];
   for(const {e} of E){
     const list=al.filter(b=>!used.has(b)&&(e.albums?e.albums.some(k=>keyMatch(k.includes('|')?k:norm(k)+'||',b)):(b.type==='studio'&&inRanges(b,e.ranges||[[e.from,e.to]]))));
-    list.forEach(b=>used.add(b));if(list.length)curSecs.push({name:(e.mine?'★ ':'◆ ')+e.name,list});
+    list.forEach(b=>used.add(b));if(list.length)curSecs.push({name:(e.mine?'★ ':e.parallel?'◇ ':'◆ ')+e.name+(e.parallel?'（並行ライン）':''),list});
   }
   const rest=al.filter(b=>!used.has(b));
   if(curSecs.length){for(const [t,l] of TYPES){const list=rest.filter(b=>b.type===t);if(list.length)curSecs.push({name:(t==='studio'?'時代未設定のスタジオ盤':l),list})}}
