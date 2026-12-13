@@ -31,7 +31,6 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
 <header>
   <div class="row">
     <h1><b>●</b> My Player</h1>
-    <button id="bUpd">更新</button>
     <button id="bMenu" aria-label="メニュー">⋯</button>
   </div>
   <input id="q" type="search" placeholder="アーティスト名・曲名で検索" autocomplete="off">
@@ -55,6 +54,7 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
   </style>
   <div id="vMenu" class="card hide">
     <div class="row">
+      <button id="bUpd" class="p">更新（新しい曲を読み込む）</button>
       <button id="bDiff">Claudeに渡す差分</button>
       <button id="bRescan">全件読み直し</button>
       <button id="bLogout">ログアウト</button>
@@ -77,7 +77,10 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
   .chip.on{background:var(--ac2);border-color:var(--ac);color:#fff}
   .chip small{color:var(--sub);margin-left:4px}
   .yr{margin-top:10px}.yr input{width:88px}
-  .acts{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;margin-top:12px}
+  .acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:14px}
+  .acts button{min-height:46px;white-space:nowrap}
+  .seg .chip{border-radius:8px;min-height:32px;font-size:13px;padding:0 10px}
+  .lbl:first-child{margin-top:0}
   .alb{display:flex;align-items:flex-start;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
   .alb.pl{background:linear-gradient(90deg,var(--ac2),transparent 70%);border-radius:10px}
   .alb input{width:22px;height:22px;flex:none;margin-top:4px;accent-color:var(--ac)}
@@ -86,7 +89,8 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
   .alb .t b{font-weight:600;font-size:16px;display:block}
   .alb .t .m{font-size:12px;color:var(--sub);display:flex;gap:6px;flex-wrap:wrap;margin-top:3px;align-items:center}
   .pill{border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:11px;line-height:20px;background:var(--bg2);color:var(--ink)}
-  .pill.ty{border-color:#4a505d;cursor:pointer}
+  .pill.ty{border:0;background:none;padding:0;color:var(--sub);cursor:pointer;font-size:12px}
+  .pill.ty i{font-style:normal;opacity:.45;margin-left:2px}
   .grp{color:var(--sub)}
   .alb>button{flex:none;min-height:38px;width:44px;padding:0}
   .trk{padding:0 0 8px 58px;border-bottom:1px solid var(--line)}
@@ -98,9 +102,9 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
   .chips.sc::-webkit-scrollbar{display:none}
   .chips.sc .chip{flex:none}
   .more{margin-top:10px}.more summary{color:var(--sub);font-size:13px;cursor:pointer;padding:6px 0}
-  .sec{display:flex;align-items:center;gap:12px;margin:20px 0 0;padding:10px 4px 8px;border-bottom:2px solid var(--ac);position:sticky;top:var(--hh,120px);background:var(--bg);z-index:3}
+  .sec{display:flex;align-items:center;gap:12px;margin:18px 0 4px;padding:10px 12px;border-left:4px solid var(--ac);border-radius:10px;position:sticky;top:var(--hh,120px);background:#262b36;z-index:3}
   .sec input{width:22px;height:22px;flex:none;accent-color:var(--ac)}
-  .sec b{flex:1;font-size:16px}
+  .sec b{flex:1;font-size:14px;letter-spacing:.02em}
   .sec small{color:var(--sub);font-size:12px;flex:none}
   .gp{cursor:pointer}
   </style>
@@ -112,9 +116,10 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
       <div class="chips" id="aGen" style="margin-top:8px"></div>
     </div>
     <div class="card">
-      <div class="chips sc" id="types"></div>
-      <div id="eraWrap" class="hide"><div class="chips sc" id="eras" style="margin-top:8px"></div></div>
-      <div class="acts"><button class="p" id="bShuf">⤮ チェックした盤をシャッフル</button><button id="bSeq">▶ 順に再生</button></div>
+      <div class="lbl">種類</div>
+      <div class="chips sc seg" id="types"></div>
+      <div id="eraWrap" class="hide"><div class="lbl">時代</div><div class="chips sc" id="eras"></div></div>
+      <div class="acts"><button class="p" id="bShuf">⤮ シャッフル</button><button id="bSeq">▶ 順に再生</button></div>
       <div class="msg" id="selInfo" style="margin-top:8px"></div>
       <details class="more"><summary>年で絞る・時代を保存</summary>
         <div class="row yr"><span class="msg">発売年</span><input id="y1" inputmode="numeric" placeholder="から"><span class="msg">〜</span><input id="y2" inputmode="numeric" placeholder="まで"><button id="bYr">適用</button></div>
@@ -122,7 +127,7 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
         <div class="row hide" id="eraDelRow" style="margin-top:8px"><button id="bEraDel">選んでいる★の時代を削除</button><span class="msg">この端末で作った時代だけ削除できます</span></div>
       </details>
     </div>
-    <div class="msg" style="margin:4px 0 2px">アルバム名を押すと曲が開きます。種類のラベルを押すと種類を直せます。</div>
+    <div class="msg hide" id="aHint" style="margin:4px 0 2px">アルバム名を押すと曲が開きます。種類（スタジオなど）の文字を押すと種類を直せます。</div>
     <div id="albums"></div>
   </div>
 
@@ -138,6 +143,9 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
   #list a span{flex:1}
   #list a small{color:var(--sub);font-size:12px}
   #list a.on{color:var(--ac)}
+  #list a.song{font-size:14px;padding:8px 4px 8px 22px;position:relative;flex-direction:column;align-items:flex-start;gap:2px}
+  #list a.song::before{content:'♪';position:absolute;left:4px;top:9px;color:var(--sub);font-size:12px}
+  #list a.song small{display:block}
   #idx{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
   .ixg{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-bottom:6px}
   .ixl{width:100%;font-size:12px;color:var(--sub);margin:4px 0 0}
@@ -160,12 +168,14 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
 
 <style>
 #bar{position:fixed;left:0;right:0;bottom:0;background:rgba(24,27,34,.97);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:8px 16px calc(10px + env(safe-area-inset-bottom));z-index:7}
+#bar.idle #nowS,#bar.idle #seek,#bar.idle .tm{display:none}
+#bar.idle #nowT{font-weight:400;font-size:13px;color:var(--sub)}
 #nowT{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #nowS{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 #seek{width:100%;margin:6px 0 0;accent-color:var(--ac);padding:0;border:0;background:none;height:20px}
 .tm{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
 .ctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:4px}
-.ctl button{min-height:46px;font-size:18px}
+.ctl button{min-height:46px;font-size:18px;display:flex;align-items:center;justify-content:center}
 #qSheet{position:fixed;left:0;right:0;bottom:0;top:18vh;background:var(--bg2);border-top:1px solid var(--line);border-radius:18px 18px 0 0;z-index:8;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
 #qSheet header{position:static;background:none;border-bottom:1px solid var(--line);padding:12px 16px}
 #qList{overflow:auto;flex:1;padding:0 16px}
@@ -179,12 +189,12 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
   <header><div class="row"><h1 style="color:var(--ink);font-size:17px">再生順 <small class="msg" id="qInfo"></small></h1><button id="bQClose">閉じる</button></div></header>
   <div id="qList"></div>
 </div>
-<div id="bar">
-  <div id="nowT">停止中</div>
+<div id="bar" class="idle">
+  <div id="nowT">まだ再生していません</div>
   <div id="nowS">曲を選ぶと、ここに表示されます</div>
   <input id="seek" type="range" min="0" max="1000" value="0" aria-label="再生位置">
   <div class="tm"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
-  <div class="ctl"><button id="bPrev" aria-label="前の曲">⏮</button><button id="bPlay" class="p" aria-label="再生・一時停止">▶</button><button id="bNext" aria-label="次の曲">⏭</button><button id="bQueue" aria-label="再生順">☰</button></div>
+  <div class="ctl"><button id="bPrev" aria-label="前の曲"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="2.6" height="14" rx="1"/><path d="M19 5.8v12.4a.8.8 0 0 1-1.2.7L9 12.7a.8.8 0 0 1 0-1.4l8.8-6.2a.8.8 0 0 1 1.2.7z"/></svg></button><button id="bPlay" class="p" aria-label="再生・一時停止"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M7 4.9v14.2a.9.9 0 0 0 1.4.8l11-7.1a.9.9 0 0 0 0-1.6l-11-7.1A.9.9 0 0 0 7 4.9z"/></svg></button><button id="bNext" aria-label="次の曲"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><rect x="16.4" y="5" width="2.6" height="14" rx="1"/><path d="M5 5.8v12.4a.8.8 0 0 0 1.2.7L15 12.7a.8.8 0 0 0 0-1.4L6.2 5.1A.8.8 0 0 0 5 5.8z"/></svg></button><button id="bQueue" aria-label="再生順"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><rect x="4" y="6" width="16" height="2.2" rx="1"/><rect x="4" y="11" width="16" height="2.2" rx="1"/><rect x="4" y="16" width="11" height="2.2" rx="1"/></svg></button></div>
   <audio id="au" preload="auto"></audio><audio id="au2" preload="auto"></audio>
 </div>
 
@@ -381,6 +391,8 @@ function songIndex(){if(sIdxFor!==songs){sIdx=new Map(songs.map(s=>[s.p,s]));sId
 /* ---- 画面 ---- */
 let curSecs=[];
 let showAll=false;
+const I_PLAY='<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M7 4.9v14.2a.9.9 0 0 0 1.4.8l11-7.1a.9.9 0 0 0 0-1.6l-11-7.1A.9.9 0 0 0 7 4.9z"/></svg>',I_PAUSE='<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+function setPI(on){$('bPlay').innerHTML=on?I_PAUSE:I_PLAY}
 let cur=null,sel={types:new Set(['studio']),y1:null,y2:null,eras:new Set()};
 const sortAlb=(x,y)=>(x.year||9999)-(y.year||9999)||x.title.localeCompare(y.title,'ja');
 const sortName=n=>n.replace(/^the\s+/i,'');
@@ -413,7 +425,7 @@ function renderIdx(){
   if(!curIdx||!have.has(curIdx))curIdx=keys[0];
   const btn=k=>`<button class="ix ${k===curIdx?'on':''}" data-x="${k}">${k}</button>`;
   const A=keys.filter(k=>/^[A-Z]$/.test(k)),J=keys.filter(k=>!/^[A-Z]$/.test(k));
-  $('idx').innerHTML=`<div class="ixg"><div class="ixl">ABC</div>${A.map(btn).join('')}</div><div class="ixg"><div class="ixl">50音・その他</div>${J.map(btn).join('')}</div>`;
+  $('idx').innerHTML=(A.length?`<div class="ixg"><div class="ixl">ABC</div>${A.map(btn).join('')}</div>`:'')+(J.length?`<div class="ixg"><div class="ixl">50音・その他</div>${J.map(btn).join('')}</div>`:'');
 }
 function renderList(){
   if(!model)return;
@@ -431,12 +443,12 @@ function renderList(){
   $('stat').textContent=`アーティスト ${model.size} ・ アルバム ${alb} ・ 曲 ${songs.length}`;
   hits=q.length>=2?songs.filter(x=>x.t.toLowerCase().includes(q)).slice(0,100):[];
   const np=queue[qi];
-  const sh=hits.length?'<h3>曲 '+hits.length+(hits.length>=100?'件以上':'件')+'</h3><button class="p" id="bHitAll" style="margin:4px 0 6px">▶ この曲を全部再生</button>'+hits.map((x,i)=>`<a href="#" data-h="${i}" class="${x.p===np?'on':''}"><span>${esc(x.t)}</span><small>${esc(x.a.name)} / ${esc(x.b.title)}・${LBL[x.b.type]}</small></a>`).join(''):'';
+  const sh=hits.length?'<h3>曲 '+hits.length+(hits.length>=100?'件以上':'件')+'</h3><button id="bHitAll" style="margin:4px 0 6px;font-size:13px">▶ 見つかった曲を全部再生</button>'+hits.map((x,i)=>`<a href="#" data-h="${i}" class="song ${x.p===np?'on':''}"><span>${esc(x.t)}</span><small>${esc(x.a.name)} / ${esc(x.b.title)}・${LBL[x.b.type]}</small></a>`).join(''):'';
   const npA=np&&songIndex().get(np)?.a;
   const gh=(!q&&listMode==='gen'&&arr.length)?`<button class="p" id="bGenShuf" style="margin:8px 0 4px">⤮ 「${esc(curGen)}」のスタジオ盤をシャッフル（${arr.length}組）</button>`:'';
   genArr=arr;
   const kh=kana&&arr.length?`<h3 class="ixh">${esc(curIdx)}　<small>${arr.length}組</small></h3>`:'';
-  $('list').innerHTML=gh+kh+(q?'<h3>アーティスト '+arr.length+'件</h3>':'')+(arr.length?'':(q?'<p class="msg">該当なし</p>':''))+(abc?arr:arr.slice(0,400)).map((a,i,L)=>(abc&&(i===0||L[i-1].idx!==a.idx)?`<h3 class="ixh" id="ix-${esc(a.idx)}">${esc(a.idx)}</h3>`:'')+`<a href="#" data-k="${esc(a.key)}" class="${a===npA?'on':''}"><span>${a===npA?'♪ ':''}${esc(a.name)}${genOf(a).length?`<small class="g">${esc(genOf(a).slice(0,2).join(' ・ '))}</small>`:''}</span><small>${a.albums.size}枚</small></a>`).join('')+(!abc&&arr.length>400?'<p class="msg">ほか '+(arr.length-400)+' 組。検索で絞ってください。</p>':'')+sh;
+  $('list').innerHTML=gh+kh+(q&&arr.length?'<h3>アーティスト '+arr.length+'件</h3>':'')+(arr.length||hits.length?'':(q?'<p class="msg">該当なし</p>':''))+(abc?arr:arr.slice(0,400)).map((a,i,L)=>(abc&&(i===0||L[i-1].idx!==a.idx)?`<h3 class="ixh" id="ix-${esc(a.idx)}">${esc(a.idx)}</h3>`:'')+`<a href="#" data-k="${esc(a.key)}" class="${a===npA?'on':''}"><span>${a===npA?'♪ ':''}${esc(a.name)}${genOf(a).length?`<small class="g">${esc(genOf(a).slice(0,2).join(' ・ '))}</small>`:''}</span><small>${a.albums.size}枚</small></a>`).join('')+(!abc&&arr.length>400?'<p class="msg">ほか '+(arr.length-400)+' 組。検索で絞ってください。</p>':'')+sh;
 }
 function erasFor(name){
   const e=settings.eras||{};const k=Object.keys(e).find(x=>x.toLowerCase()===name.toLowerCase());
@@ -448,6 +460,7 @@ function erasFor(name){
 }
 function openArtist(k){
   cur=model.get(k);if(!cur)return;
+  {let n=0;try{n=+localStorage.getItem('hintN')||0;localStorage.setItem('hintN',n+1)}catch(e){}show('aHint',n<3)}
   sel={types:new Set(['studio']),y1:null,y2:null,eras:new Set()};showAll=false;$('eraName').value='';$('y1').value=$('y2').value='';
   $('aName').textContent=cur.name;
   let tr=0;for(const b of cur.albums.values())tr+=b.tracks.length;
@@ -458,7 +471,7 @@ function openArtist(k){
 }
 function renderEras(){
   const eras=erasFor(cur.name);show('eraWrap',eras.length);
-  $('eras').innerHTML=eras.map((e,i)=>`<button class="chip ${sel.eras.has(i)?'on':''}" data-i="${i}">${e.mine?'★ ':e.auto?'':e.parallel?'◇ ':'◆ '}${esc(e.name)}<small>${esc(e.label||(e.albums?e.albums.length+'枚':(e.ranges||[[e.from,e.to]]).map(r=>(r[0]||'')+'–'+(r[1]||'')).join(', ')))}</small></button>`).join('');
+  $('eras').innerHTML=eras.map((e,i)=>`<button class="chip ${sel.eras.has(i)?'on':''}" data-i="${i}">${e.mine?'★ ':e.auto?'':e.parallel?'◇ ':'◆ '}${esc(e.name)}<small>${esc(e.label||(e.albums?e.albums.length+'枚':(e.ranges||[[e.from,e.to]]).map(r=>(r[0]||'')+'–'+(r[1]||'')).join(', ')))}</small></button>`).join('');{const o=$('eras').querySelector('.chip.on');if(o){const c=$('eras');c.scrollLeft=Math.max(0,o.offsetLeft-c.offsetLeft-12)}}
   show('eraDelRow',[...sel.eras].some(i=>eras[i]?.mine));
 }
 function inRanges(b,R){return !!b.year&&R.some(r=>(!r[0]||b.year>=r[0])&&(!r[1]||b.year<=r[1]))}
@@ -473,7 +486,7 @@ function inSel(b){
 function renderArtist(reset){
   const al=[...cur.albums.values()].sort(sortAlb);
   const cnt={};for(const b of al)cnt[b.type]=(cnt[b.type]||0)+1;
-  $('types').innerHTML=TYPES.filter(t=>cnt[t[0]]).map(t=>`<button class="chip ${sel.types.has(t[0])?'on':''}" data-t="${t[0]}">${t[1]}<small>${cnt[t[0]]}</small></button>`).join('');
+  $('types').innerHTML=TYPES.filter(t=>cnt[t[0]]).map(t=>`<button class="chip ${sel.types.has(t[0])&&!sel.eras.size?'on':''}" data-t="${t[0]}">${t[1]}<small>${cnt[t[0]]}</small></button>`).join('');
   if(reset)for(const b of al)b.chk=inSel(b);
   const np=queue[qi];
   const E=erasFor(cur.name).map((e,i)=>({e,i})).filter(x=>!x.e.auto);
@@ -491,7 +504,7 @@ function renderArtist(reset){
   const tog=nShow<al.length?`<div class="showall"><span>${showAll?`全${al.length}枚を表示中`:`選んだ条件の${nShow}枚を表示中（全${al.length}枚）`}</span><button data-showall="1">${showAll?'選んだものだけ表示':'すべて表示'}</button></div>`:'';
   const row=b=>{
     const playing=np&&b.tracks.includes(np);
-    return `<div class="alb ${playing?'pl':''}"><input type="checkbox" data-b="${esc(b.key)}" ${b.chk?'checked':''} aria-label="シャッフルに入れる"><div class="yb">${b.year||'—'}</div><div class="t" data-op="${esc(b.key)}"><b>${playing?'♪ ':''}${esc(b.title)}</b><div class="m"><span class="pill ty" data-ty="${esc(b.key)}">${LBL[b.type]} ✎</span><span>${b.tracks.length}曲${b.discs.size>1?'・'+b.discs.size+'枚組':''}</span>${b.group?`<span class="grp">${esc(b.group)}</span>`:''}${b.year?'':'<span>発売年No data</span>'}</div></div><button data-pa="${esc(b.key)}" aria-label="アルバムを再生">▶</button></div>`+
+    return `<div class="alb ${playing?'pl':''}"><input type="checkbox" data-b="${esc(b.key)}" ${b.chk?'checked':''} aria-label="シャッフルに入れる"><div class="yb">${b.year||'—'}</div><div class="t" data-op="${esc(b.key)}"><b>${playing?'♪ ':''}${esc(b.title)}</b><div class="m"><span class="pill ty" data-ty="${esc(b.key)}">${LBL[b.type]}<i>✎</i></span><span>${b.tracks.length}曲${b.discs.size>1?'・'+b.discs.size+'枚組':''}</span>${b.group?`<span class="grp">${esc(b.group)}</span>`:''}${b.year?'':'<span>発売年No data</span>'}</div></div><button data-pa="${esc(b.key)}" aria-label="アルバムを再生">▶</button></div>`+
       (b.open?'<div class="trk">'+b.tracks.map((p,i)=>`<a href="#" data-tr="${esc(b.key)}" data-i="${i}" class="${p===np?'on':''}"><i>${p===np?'♪':i+1}</i><span>${esc(b.names2[i])}</span></a>`).join('')+'</div>':'');
   };
   $('albums').innerHTML=tog+curSecs.map((sc,i)=>(sc.name?`<div class="sec"><input type="checkbox" data-sec="${i}" ${sc.list.every(b=>b.chk)?'checked':''} aria-label="この時代をまとめて選ぶ"><b>${esc(sc.name)}</b><small>${sc.list.length}枚</small></div>`:'')+sc.list.map(row).join('')).join('');
@@ -525,7 +538,7 @@ function refreshNow(){
 }
 async function playAt(i){
   if(i<0||i>=queue.length)return;
-  qi=i;const p=queue[i],m=meta(p);
+  qi=i;const p=queue[i],m=meta(p);$('bar').classList.remove('idle');
   $('nowT').textContent=m.title;
   $('nowS').textContent=`${m.artist} / ${m.album}　${i+1}/${queue.length}`;
   refreshNow();
@@ -544,7 +557,7 @@ async function playAt(i){
       if(sb.dataset.p===p){sb.dataset.p=''}
       au.dataset.p=p;au.src=u;
       ok=await au.play().then(()=>true,()=>false);
-      if(!ok)$('bPlay').textContent='▶';
+      if(!ok)setPI(false);
     }
     if('mediaSession' in navigator)navigator.mediaSession.playbackState=ok?'playing':'paused';
     if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:m.title,artist:m.artist,album:m.album});
@@ -562,8 +575,8 @@ const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(
 let seeking=false;
 function bindAu(el){
   el.ontimeupdate=()=>{if(el!==au||seeking)return;$('tCur').textContent=fmt(au.currentTime);$('tDur').textContent=fmt(au.duration);$('seek').value=au.duration?Math.round(au.currentTime/au.duration*1000):0};
-  el.onplay=()=>{if(el===au)$('bPlay').textContent='⏸'};
-  el.onpause=()=>{if(el===au)$('bPlay').textContent='▶'};
+  el.onplay=()=>{if(el===au)setPI(true)};
+  el.onpause=()=>{if(el===au)setPI(false)};
   el.onended=()=>{if(el===au)playAt(qi+1)};
   el.onerror=()=>{if(el===au){if(qi>=0&&au.src){linkCache.delete(queue[qi]);log('読み込み失敗、次の曲へ');setTimeout(()=>playAt(qi+1),800)}}else{el.dataset.p=''}};
 }
