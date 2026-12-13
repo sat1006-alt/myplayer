@@ -276,10 +276,10 @@ function typeOf(name,tracks,discs){
   return 'studio';
 }
 function cleanAlbum(s){
-  let t=s.replace(/^\s*[\[(]?(?:19|20)\d\d(?:[.\-\/]\d{1,2}[.\-\/]\d{1,2})?[\])]?\s*(?:#\d+)?\s*[-–.:]?\s*/,'');
+  let t=s.replace(/\]\s+[A-Za-z]+$/,']').replace(/^\s*[\[(]?(?:19|20)\d\d(?:[.\-\/]\d{1,2}[.\-\/]\d{1,2})?[\])]?\s*(?:#\d+)?\s*[-–.:]?\s*/,'');
   const KW='(?:\\d{4}|remaster|edition|kbps|vbr|\\bcd\\b|\\dcd|cd\\+|uicy|mercury|universal|sanctuary|japan|germany|usa|\\buk\\b|\\beu\\b|reissue|press|\\bv0\\b|320)';
   t=t.replace(new RegExp('\\s*\\[[^\\]]*'+KW+'[^\\]]*\\]','gi'),'').replace(new RegExp('\\s*[(（][^)）]*'+KW+'[^)）]*[)）]','gi'),'');
-  t=t.replace(/\s+(japan|germany|usa|uk|eu)$/i,'').trim();
+  t=t.trim();
   return t||s;
 }
 function cleanTrack(f,artist){
@@ -289,7 +289,12 @@ function cleanTrack(f,artist){
   const al=artist.toLowerCase();if(t.toLowerCase().startsWith(al+' - '))t=t.slice(al.length+3);
   return t;
 }
+const norm=s=>String(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const fpOf=b=>norm(b.title)+'|'+(b.year||'')+'|'+b.tracks.length;
+function keyMatch(k,b){const [t,y,n]=k.split('|');return t===norm(b.title)&&(!y||+y===b.year)&&(!n||+n===b.tracks.length)}
+function findIn(map,b){let best=null,bs=-1;for(const k of Object.keys(map)){if(!keyMatch(k,b))continue;const sc=k.split('|').filter(Boolean).length;if(sc>bs){best=k;bs=sc}}return best}
 const top=o=>Object.entries(o).sort((x,y)=>y[1]-x[1]||(/[A-Z]/.test(y[0][0])-/[A-Z]/.test(x[0][0])))[0][0];
+let migrated=0;
 function build(){
   const m=new Map();
   for(const p of files.values()){
@@ -303,7 +308,8 @@ function build(){
     let al=art.albums.get(bk);if(!al){al={key:bk,names:{},tracks:[],discs:new Set(),depth:dirs.length};art.albums.set(bk,al)}
     al.names[path]=(al.names[path]||0)+1;al.tracks.push(p);if(disc)al.discs.add(disc.toLowerCase());
   }
-  const ov={...(settings.types||{}),...tov};
+  const ov={...(settings.types||{})},old={};
+  for(const [k,v] of Object.entries(tov))(k.split('|').length===3?ov:old)[k]=v;
   songs=[];
   for(const art of m.values()){
     art.name=top(art.names);
@@ -312,13 +318,16 @@ function build(){
       const segs=al.path.split(' / ');al.leaf=segs.pop();al.group=segs.join(' / ');
       al.title=cleanAlbum(al.leaf);al.year=yearOf(al.leaf);
       let h=null;for(const g of segs)for(const [re,ty] of PURE)if(re.test(g.trim()))h=ty;
-      al.type=ov[art.name+'|'+al.path]||h||typeOf(al.leaf,al.tracks.length,al.discs.size);
+      if(old[art.name+'|'+al.path]){tov[fpOf(al)]=old[art.name+'|'+al.path];ov[fpOf(al)]=tov[fpOf(al)];delete tov[art.name+'|'+al.path];migrated=1}
+      const ok=findIn(ov,al);
+      al.type=(ok&&ov[ok])||h||typeOf(al.leaf,al.tracks.length,al.discs.size);al.fp=fpOf(al);
       al.tracks.sort((x,y)=>x.localeCompare(y,'ja',{numeric:true}));
       al.names2=al.tracks.map(p=>cleanTrack(p.slice(p.lastIndexOf('/')+1),art.name));
       al.tracks.forEach((p,i)=>songs.push({p,t:al.names2[i],a:art,b:al}));
     }
   }
   model=m;
+  if(migrated){migrated=0;iset('tov',tov)}
 }
 const byPath=new Map();
 function meta(p){
@@ -344,7 +353,14 @@ function renderList(){
   const npA=np&&songIndex().get(np)?.a;
   $('list').innerHTML=sh+arr.slice(0,400).map(a=>`<a href="#" data-k="${esc(a.key)}" class="${a===npA?'on':''}"><span>${a===npA?'♪ ':''}${esc(a.name)}</span><small>${a.albums.size}枚</small></a>`).join('')+(arr.length>400?'<p class="msg">ほか '+(arr.length-400)+' 組。検索で絞ってください。</p>':'');
 }
-function erasFor(name){const e=settings.eras||{};const k=Object.keys(e).find(x=>x.toLowerCase()===name.toLowerCase());return [...(k?e[k]:[]),...(myEras[name.toLowerCase()]||[]).map(x=>({...x,mine:1}))]}
+function erasFor(name){
+  const e=settings.eras||{};const k=Object.keys(e).find(x=>x.toLowerCase()===name.toLowerCase());
+  const mine=(myEras[name.toLowerCase()]||[]).map(x=>({...x,mine:1}));
+  const set=(k?e[k]:[]);
+  const dec=[...new Set([...(cur?.albums.values()||[])].filter(b=>b.year&&b.type==='studio').map(b=>Math.floor(b.year/10)*10))].sort();
+  const auto=dec.length>1?dec.map(d=>({name:(d%100===0?'00':String(d%100).padStart(2,'0'))+'年代',ranges:[[d,d+9]],auto:1})):[];
+  return [...mine,...set.filter(x=>x.src==='C'),...set.filter(x=>x.src!=='C'),...auto];
+}
 function openArtist(k){
   cur=model.get(k);if(!cur)return;
   sel={types:new Set(['studio']),y1:null,y2:null,ranges:null,era:null,albums:null};$('eraName').value='';$('y1').value=$('y2').value='';
@@ -356,11 +372,11 @@ function openArtist(k){
 }
 function renderEras(){
   const eras=erasFor(cur.name);show('eraWrap',eras.length);
-  $('eras').innerHTML=eras.map((e,i)=>`<button class="chip ${sel.era===i?'on':''}" data-i="${i}">${e.mine?'★ ':''}${esc(e.name)}<small>${esc(e.label||(e.albums?e.albums.length+'枚':(e.ranges||[[e.from,e.to]]).map(r=>(r[0]||'')+'–'+(r[1]||'')).join(', ')))}</small></button>`).join('');
+  $('eras').innerHTML=eras.map((e,i)=>`<button class="chip ${sel.era===i?'on':''}" data-i="${i}">${e.mine?'★ ':e.auto?'':'◆ '}${esc(e.name)}<small>${esc(e.label||(e.albums?e.albums.length+'枚':(e.ranges||[[e.from,e.to]]).map(r=>(r[0]||'')+'–'+(r[1]||'')).join(', ')))}</small></button>`).join('');
   show('eraDelRow',sel.era!=null&&eras[sel.era]?.mine);
 }
 function inSel(b){
-  if(sel.albums)return sel.albums.has(b.title.toLowerCase());
+  if(sel.albums)return sel.albums.some(k=>keyMatch(k,b));
   if(!sel.types.has(b.type))return false;
   const R=sel.ranges||((sel.y1||sel.y2)?[[sel.y1,sel.y2]]:null);
   if(R){if(!b.year)return false;if(!R.some(r=>(!r[0]||b.year>=r[0])&&(!r[1]||b.year<=r[1])))return false}
@@ -453,7 +469,7 @@ $('bBack').onclick=()=>{show('vArtist',0);show('vList',1);renderList()};
 $('types').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;if(sel.albums){sel.albums=null;sel.era=null;renderEras()}sel.types.has(t)?sel.types.delete(t):sel.types.add(t);renderArtist(true)};
 $('eras').onclick=e=>{
   const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;
-  if(sel.era===i){sel.era=null;sel.ranges=null;sel.albums=null}else{const er=erasFor(cur.name)[i];sel.era=i;sel.albums=er.albums?new Set(er.albums.map(x=>x.toLowerCase())):null;sel.ranges=er.albums?null:(er.ranges||[[er.from,er.to]])}
+  if(sel.era===i){sel.era=null;sel.ranges=null;sel.albums=null}else{const er=erasFor(cur.name)[i];sel.era=i;sel.albums=er.albums?er.albums.map(x=>x.includes('|')?x:norm(x)+'||'):null;sel.ranges=er.albums?null:(er.ranges||[[er.from,er.to]])}
   $('y1').value=$('y2').value='';sel.y1=sel.y2=null;renderEras();renderArtist(true);
 };
 $('bYr').onclick=()=>{sel.y1=+$('y1').value||null;sel.y2=+$('y2').value||null;sel.era=null;sel.ranges=null;sel.albums=null;renderEras();renderArtist(true)};
@@ -470,7 +486,7 @@ $('bEraSave').onclick=async()=>{
   if(!n){$('selInfo').textContent='時代の名前を入れてください';return}
   if(!c.length){$('selInfo').textContent='アルバムにチェックを入れてください';return}
   const k=cur.name.toLowerCase(),L=(myEras[k]||[]).filter(e=>e.name!==n);
-  L.push({name:n,albums:c.sort(sortAlb).map(b=>b.title)});myEras[k]=L;await iset('eras',myEras);await pendEra();
+  L.push({name:n,albums:c.sort(sortAlb).map(b=>norm(b.title)+'|'+(b.year||'')+'|'),titles:c.map(b=>b.title)});myEras[k]=L;await iset('eras',myEras);await pendEra();
   $('eraName').value='';$('selInfo').textContent='「'+n+'」を保存しました（'+c.length+'枚）';renderEras();
 };
 $('bEraDel').onclick=async()=>{
@@ -481,8 +497,8 @@ $('bEraDel').onclick=async()=>{
 };
 async function cycleType(b){
   const ks=TYPES.map(t=>t[0]);b.type=ks[(ks.indexOf(b.type)+1)%ks.length];
-  const k=cur.name+'|'+b.path;tov[k]=b.type;await iset('tov',tov);
-  const p=(await iget('pending'))||{na:[],nb:[],gb:[]};p.tv=(p.tv||[]).filter(x=>x[0]!==k);p.tv.push([k,b.type]);await iset('pending',p);
+  const k=b.fp;tov[k]=b.type;await iset('tov',tov);
+  const p=(await iget('pending'))||{na:[],nb:[],gb:[]};p.tv=(p.tv||[]).filter(x=>x[0]!==k);p.tv.push([k,b.type,cur.name+' / '+b.title]);await iset('pending',p);
   b.chk=inSel(b);renderArtist(false);
 }
 const chosen=()=>[...cur.albums.values()].filter(b=>b.chk).sort(sortAlb).flatMap(b=>b.tracks);
@@ -504,8 +520,8 @@ $('bDiff').onclick=async()=>{
   L.push('■新しいアーティスト（'+p.na.length+'）',...p.na);
   L.push('■新しいアルバム（'+p.nb.length+'）',...p.nb.map(v=>v[0]+' / '+v[1]));
   L.push('■消えたアルバム（'+p.gb.length+'）',...p.gb.map(v=>v[0]+' / '+v[1]));
-  L.push('■種類を手直ししたアルバム（'+(p.tv||[]).length+'）',...(p.tv||[]).map(v=>v[0].replace('|',' / ')+' → '+LBL[v[1]]));
-  const er=p.er||{};L.push('■この端末で作った時代（'+Object.keys(er).length+'組）');for(const [a,es] of Object.entries(er))for(const e of es)L.push(a+' ｜ '+e.name+' ｜ '+e.albums.join(' / '));
+  L.push('■種類を手直ししたアルバム（'+(p.tv||[]).length+'）',...(p.tv||[]).map(v=>(v[2]||v[0])+' → '+LBL[v[1]]+'　['+v[0]+']'));
+  const er=p.er||{};L.push('■この端末で作った時代（'+Object.keys(er).length+'組）');for(const [a,es] of Object.entries(er))for(const e of es)L.push(a+' ｜ '+e.name+' ｜ '+(e.titles||e.albums).join(' / '));
   $('diffTxt').value=L.join('\n');show('diffBox',1);
 };
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('diffTxt').value);$('bCopy').textContent='コピーしました'}catch(e){$('diffTxt').select();$('bCopy').textContent='選択したのでコピーしてください'}};
