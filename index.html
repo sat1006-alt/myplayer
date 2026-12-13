@@ -300,8 +300,13 @@ function typeOf(name,tracks,discs){
   if(/single|\bep\b|シングル|7''|7"|maxi/.test(n)||tracks<=2)return 'single';
   return 'studio';
 }
-function cleanAlbum(s){
-  let t=s.replace(/\]\s+[A-Za-z]+$/,']').replace(/^\s*[\[(]?(?:19|20)\d\d(?:[.\-\/]\d{1,2}[.\-\/]\d{1,2})?[\])]?\s*(?:#\d+)?\s*[-–.:]?\s*/,'');
+function cleanAlbum(s,artist){
+  let t=s.replace(/\s*@\s*(?:128|192|256|320|v0)\b.*$/i,'').replace(/\]\s+[A-Za-z]+$/,']');
+  const ap=typeof artist==='string'&&artist&&new RegExp('^\\s*'+artist.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*[-–:]\\s*','i');
+  if(ap)t=t.replace(ap,'');
+  t=t.replace(/^\s*[\[(]?(?:19|20)\d\d(?:[.\-\/]\d{1,2}[.\-\/]\d{1,2})?[\])]?\s*(?:#\d+)?\s*[-–.:]?\s*/,'');
+  if(ap)t=t.replace(ap,'').replace(/^\s*[\[(]?(?:19|20)\d\d[\])]?\s*[-–.:]\s*/,'');
+  t=t.replace(/^\d{1,2}(?:\s+-\s+|\s{2,})(?=\S)/,'');
   const KW='(?:\\d{4}|remaster|edition|kbps|vbr|\\bcd\\b|\\dcd|cd\\+|uicy|mercury|universal|sanctuary|japan|germany|usa|\\buk\\b|\\beu\\b|reissue|press|\\bv0\\b|320)';
   t=t.replace(new RegExp('\\s*\\[[^\\]]*'+KW+'[^\\]]*\\]','gi'),'').replace(new RegExp('\\s*[(（][^)）]*'+KW+'[^)）]*[)）]','gi'),'');
   t=t.trim();
@@ -342,7 +347,7 @@ function build(){
     for(const al of art.albums.values()){
       al.path=top(al.names);
       const segs=al.path.split(' / ');al.leaf=segs.pop();al.group=segs.join(' / ');
-      al.title=cleanAlbum(al.leaf);al.year=yearOf(al.leaf);
+      al.title=cleanAlbum(al.leaf,art.name);al.year=yearOf(al.leaf);
       let h=null;for(const g of segs)for(const [re,ty] of PURE)if(re.test(g.trim()))h=ty;
       if(old[art.name+'|'+al.path]){tov[fpOf(al)]=old[art.name+'|'+al.path];ov[fpOf(al)]=tov[fpOf(al)];delete tov[art.name+'|'+al.path];migrated=1}
       const ok=findIn(ov,al);
