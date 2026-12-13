@@ -166,7 +166,7 @@ const ROOT='/音楽';
 const SETTINGS='/MusicPlayer/settings.json';
 const REDIR=location.origin+location.pathname;
 const AUDIO=/\.(mp3|m4a|aac|flac|wav|ogg|opus)$/i;
-const TYPES=[['studio','スタジオ'],['live','ライブ'],['comp','ベスト・編集盤'],['box','箱物'],['single','シングル・EP']];
+const TYPES=[['studio','スタジオ'],['live','ライブ'],['proj','企画盤'],['comp','ベスト・編集盤'],['box','箱物'],['single','シングル・EP']];
 const LBL=Object.fromEntries(TYPES);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -270,6 +270,7 @@ function yearOf(s){let m=s.match(/^\s*[\[(]?((?:19|20)\d\d)/)||s.match(/[\[(（]
 function typeOf(name,tracks,discs){
   const n=name.toLowerCase();
   if(discs>=4||tracks>=60||((/\bbox\b|boxset|box set|ボックス|\b([4-9]|\d\d)\s*cd\b|complete (studio|albums|recordings)|the complete/.test(n))&&(tracks>=25||discs>=3)))return 'box';
+  if(/unplugged|acoustic|アコースティック|symphon|orchestra|オーケストラ|orchestral|\bcovers?\b|tribute|re-?recorded|re-?recordings|soundtrack|サウンドトラック|サントラ|\bost\b/.test(n))return 'proj';
   if(/(?:^|[-–(\[:.]\s*)live\b|\blive (?:at|in|from|on|and|&|era|\d)|\blive\s*[)\]]|\blive$|\(live|in concert|unplugged|ライヴ|ライブ|武道館|at budokan|comes alive|bootleg|(?:^|[-–]\s*)alive\s*(?:!|\b(?:ii|iii|iv)\b|$|[\[(])|symphon\w* alive/.test(n))return 'live';
   if(/best of|the best|greatest|hits|collection|anthology|essential|singles|ベスト|compilation|the very|retrospective/.test(n))return 'comp';
   if(/single|\bep\b|シングル|7''|7"|maxi/.test(n)||tracks<=2)return 'single';
