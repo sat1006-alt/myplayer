@@ -672,7 +672,7 @@ $('bUpd').onclick=async()=>{
   $('bUpd').disabled=true;
   try{await update();renderList();if(cur&&model.has(cur.key)){cur=model.get(cur.key);renderArtist(true)}$('bUpd').textContent='更新済み'}
   catch(e){log('更新エラー: '+e.message);if(e.message==='LOGIN')needLogin()}
-  $('bUpd').disabled=false;setTimeout(()=>$('bUpd').textContent='更新',3000);
+  $('bUpd').disabled=false;setTimeout(()=>$('bUpd').textContent='更新（新しい曲を読み込む）',3000);
 };
 $('bRescan').onclick=async()=>{if(!confirmBtn($('bRescan')))return;try{await fullScan();build();renderList()}catch(e){log('エラー: '+e.message)}};
 $('bLogout').onclick=()=>{if(!confirmBtn($('bLogout')))return;['mp_at','mp_rt','mp_exp'].forEach(k=>ls.set(k,null));location.reload()};
