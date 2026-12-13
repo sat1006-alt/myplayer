@@ -301,7 +301,7 @@ function typeOf(name,tracks,discs){
   return 'studio';
 }
 function cleanAlbum(s,artist){
-  let t=s.replace(/\s*@\s*(?:128|192|256|320|v0)\b.*$/i,'').replace(/\]\s+[A-Za-z]+$/,']');
+  let t=s.replace(/\s*@\s*(?:128|192|256|320|v0)\b.*$/i,'').replace(/^(.*\S\s*\[[^\]]*\])\s+[A-Za-z]+$/,'$1');
   const ap=typeof artist==='string'&&artist&&new RegExp('^\\s*'+artist.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*[-–:]\\s*','i');
   if(ap)t=t.replace(ap,'');
   t=t.replace(/^\s*[\[(]?(?:19|20)\d\d(?:[.\-\/]\d{1,2}[.\-\/]\d{1,2})?[\])]?\s*(?:#\d+)?\s*[-–.:]?\s*/,'');
