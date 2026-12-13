@@ -134,6 +134,8 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
   #list a small{color:var(--sub);font-size:12px}
   #list a.on{color:var(--ac)}
   #idx{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+  .ixg{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-bottom:6px}
+  .ixl{width:100%;font-size:12px;color:var(--sub);margin:4px 0 0}
   .ix{min-height:38px;min-width:38px;padding:0 8px;border-radius:10px;font-size:15px;background:var(--bg2)}
   .ix.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:700}
   #scrub{position:fixed;right:0;top:calc(var(--hh,120px) + 6px);bottom:calc(150px + env(safe-area-inset-bottom));width:30px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;z-index:4;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -144,7 +146,7 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
   </style>
   <div id="vList">
     <div class="msg" id="stat"></div>
-    <div class="chips" id="mode" style="margin-top:8px"><button class="chip on" data-m="abc">50音・ABC</button><button class="chip" data-m="gen">ジャンル</button></div>
+    <div class="chips" id="mode" style="margin-top:8px"><button class="chip on" data-m="kana">50音・ABC</button><button class="chip" data-m="all">全リスト</button><button class="chip" data-m="gen">ジャンル</button></div>
     <div id="idx"></div>
     <div id="scrub" class="hide"></div>
     <div id="list"></div>
@@ -240,7 +242,7 @@ async function loadSettings(path=SETTINGS){
 
 /* ---- 曲の一覧 ---- */
 let files=new Map();
-let genres={}, listMode='abc', curGen=null, genArr=[];
+let genres={}, listMode='kana', curGen=null, genArr=[];
 let model=null, settings={}, tov={}, songs=[], hits=[], myEras={};
 const rootDepth=ROOT.split('/').filter(Boolean).length;
 const rel=p=>p.split('/').filter(Boolean).slice(rootDepth);
@@ -403,12 +405,14 @@ function renderIdx(){
   const have=new Set([...model.values()].map(a=>a.idx||(a.idx=idxOf(a.name))));
   const keys=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ',...ROWS,'漢','#'].filter(k=>have.has(k));
   if(!curIdx||!have.has(curIdx))curIdx=keys[0];
-  $('idx').innerHTML=keys.map(k=>`<button class="ix ${k===curIdx?'on':''}" data-x="${k}">${k}</button>`).join('');
+  const btn=k=>`<button class="ix ${k===curIdx?'on':''}" data-x="${k}">${k}</button>`;
+  const A=keys.filter(k=>/^[A-Z]$/.test(k)),J=keys.filter(k=>!/^[A-Z]$/.test(k));
+  $('idx').innerHTML=`<div class="ixg"><div class="ixl">ABC</div>${A.map(btn).join('')}</div><div class="ixg"><div class="ixl">50音・その他</div>${J.map(btn).join('')}</div>`;
 }
 function renderList(){
   if(!model)return;
   const q=$('q').value.trim().toLowerCase();
-  const abc=!q&&listMode==='abc';
+  const abc=!q&&listMode==='all',kana=!q&&listMode==='kana';
   document.body.classList.toggle('abc',abc);show('scrub',abc);
   show('idx',!q&&!abc);if(!q&&!abc)renderIdx();
   for(const a of model.values())a.idx=a.idx||idxOf(a.name);if(abc)renderScrub();
@@ -416,7 +420,7 @@ function renderList(){
   const inG=a=>{const g=genOf(a);return curGen==='（未登録）'?!g.length:g.includes(curGen)};
   const ORD=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ',...ROWS,'漢','#'];
   for(const a of model.values())a.idx=a.idx||idxOf(a.name);
-  const arr=[...model.values()].filter(a=>q?a.name.toLowerCase().includes(q):listMode==='gen'?inG(a):true).sort((x,y)=>abc&&x.idx!==y.idx?ORD.indexOf(x.idx)-ORD.indexOf(y.idx):sortName(x.name).localeCompare(sortName(y.name),'ja'));
+  const arr=[...model.values()].filter(a=>q?a.name.toLowerCase().includes(q):listMode==='gen'?inG(a):kana?a.idx===curIdx:true).sort((x,y)=>abc&&x.idx!==y.idx?ORD.indexOf(x.idx)-ORD.indexOf(y.idx):sortName(x.name).localeCompare(sortName(y.name),'ja'));
   let alb=0;for(const a of model.values())alb+=a.albums.size;
   $('stat').textContent=`アーティスト ${model.size} ・ アルバム ${alb} ・ 曲 ${songs.length}`;
   hits=q.length>=2?songs.filter(x=>x.t.toLowerCase().includes(q)).slice(0,100):[];
@@ -425,7 +429,8 @@ function renderList(){
   const npA=np&&songIndex().get(np)?.a;
   const gh=(!q&&listMode==='gen'&&arr.length)?`<button class="p" id="bGenShuf" style="margin:8px 0 4px">⤮ 「${esc(curGen)}」のスタジオ盤をシャッフル（${arr.length}組）</button>`:'';
   genArr=arr;
-  $('list').innerHTML=gh+(q?'<h3>アーティスト '+arr.length+'件</h3>':'')+(arr.length?'':(q?'<p class="msg">該当なし</p>':''))+(abc?arr:arr.slice(0,400)).map((a,i,L)=>(abc&&(i===0||L[i-1].idx!==a.idx)?`<h3 class="ixh" id="ix-${esc(a.idx)}">${esc(a.idx)}</h3>`:'')+`<a href="#" data-k="${esc(a.key)}" class="${a===npA?'on':''}"><span>${a===npA?'♪ ':''}${esc(a.name)}${genOf(a).length?`<small class="g">${esc(genOf(a).slice(0,2).join(' ・ '))}</small>`:''}</span><small>${a.albums.size}枚</small></a>`).join('')+(!abc&&arr.length>400?'<p class="msg">ほか '+(arr.length-400)+' 組。検索で絞ってください。</p>':'')+sh;
+  const kh=kana&&arr.length?`<h3 class="ixh">${esc(curIdx)}　<small>${arr.length}組</small></h3>`:'';
+  $('list').innerHTML=gh+kh+(q?'<h3>アーティスト '+arr.length+'件</h3>':'')+(arr.length?'':(q?'<p class="msg">該当なし</p>':''))+(abc?arr:arr.slice(0,400)).map((a,i,L)=>(abc&&(i===0||L[i-1].idx!==a.idx)?`<h3 class="ixh" id="ix-${esc(a.idx)}">${esc(a.idx)}</h3>`:'')+`<a href="#" data-k="${esc(a.key)}" class="${a===npA?'on':''}"><span>${a===npA?'♪ ':''}${esc(a.name)}${genOf(a).length?`<small class="g">${esc(genOf(a).slice(0,2).join(' ・ '))}</small>`:''}</span><small>${a.albums.size}枚</small></a>`).join('')+(!abc&&arr.length>400?'<p class="msg">ほか '+(arr.length-400)+' 組。検索で絞ってください。</p>':'')+sh;
 }
 function erasFor(name){
   const e=settings.eras||{};const k=Object.keys(e).find(x=>x.toLowerCase()===name.toLowerCase());
