@@ -614,7 +614,7 @@ async function ready(){
   const arr=await iget('files');files=new Map((arr||[]).map(p=>[p.toLowerCase(),p]));
   build();renderList();
   const qa=new URLSearchParams(location.search).get('a');
-  if(qa){const k=qa.toLowerCase();if(model.has(k))openArtist(k);else{$('q').value=qa;renderList()}}
+  if(qa){const n=norm(qa);const hit=[...model.values()].find(x=>norm(x.name)===n);if(hit)openArtist(hit.key);else{$('q').value=qa;renderList()}}
 }
 
 /* ---- 起動 ---- */
