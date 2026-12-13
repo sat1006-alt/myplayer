@@ -288,7 +288,7 @@ async function addPending(d){
 
 /* ---- 分類と表示名 ---- */
 const DISC=/^(cd|disc|disk|dvd|vol|volume|side|part)\s*[.\-_]?\s*\d+$|^\d+$|^(cd|disc|disk)\s*[a-z]$|^(cd|disc)\d+\b/i;
-const PURE=[[/^(live|live albums?|ライブ|ライヴ)$/i,'live'],[/^(box|box ?sets?)$/i,'box'],[/^(singles?|eps?|singles?,? eps?.*|シングル)$/i,'single'],[/^(best|compilations?|ベスト)$/i,'comp']];
+const PURE=[[/^(live|live albums?|ライブ|ライヴ)$/i,'live'],[/^(box|box ?sets?)$/i,'box'],[/^(singles?|eps?|singles?,? eps?.*|シングル)$/i,'single'],[/^(best|best albums?|compilations?|ベスト|ベスト盤)$/i,'comp']];
 function yearOf(s){let m=s.match(/^\s*[\[(]?((?:19|20)\d\d)/)||s.match(/[\[(（]((?:19|20)\d\d)[\])）.\-\/]/)||s.match(/(?:^|\D)((?:19[5-9]|20[0-3])\d)(?:\D|$)/);return m?+m[1]:null}
 function typeOf(name,tracks,discs){
   const n=name.toLowerCase();
@@ -305,6 +305,7 @@ function cleanAlbum(s,artist){
   const ap=typeof artist==='string'&&artist&&new RegExp('^\\s*'+artist.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*[-–:]\\s*','i');
   if(ap)t=t.replace(ap,'');
   t=t.replace(/^\s*[\[(]?(?:19|20)\d\d(?:[.\-\/]\d{1,2}[.\-\/]\d{1,2})?[\])]?\s*(?:#\d+)?\s*[-–.:]?\s*/,'');
+  t=t.replace(/^\s*\[?(?:(?:19|20)\d\d[.\-\/])?(?:\d{1,2}|xx)[.\-\/](?:\d{1,2}|xx)\]\s*[-–]?\s*/i,'');
   if(ap)t=t.replace(ap,'').replace(/^\s*[\[(]?(?:19|20)\d\d[\])]?\s*[-–.:]\s*/,'');
   t=t.replace(/^\d{1,2}(?:\s+-\s+|\s{2,})(?=\S)/,'');
   const KW='(?:\\d{4}|remaster|edition|kbps|vbr|\\bcd\\b|\\dcd|cd\\+|uicy|mercury|universal|sanctuary|japan|germany|usa|\\buk\\b|\\beu\\b|reissue|press|\\bv0\\b|320)';
@@ -335,6 +336,7 @@ function build(){
     art.names[a[0]]=(art.names[a[0]]||0)+1;
     const dirs=a.slice(1,-1);let disc=null;
     while(dirs.length>1&&DISC.test(dirs[dirs.length-1].trim())){disc=dirs.pop()}
+    if(dirs.length){const m=dirs[dirs.length-1].match(/^(.*\S)[\s\-_(\[]+(?:cd|disc|disk)\s*[-_.]?\s*(\d{1,2})(?![\d+])[)\]]*(\s*(?:[(\[].*)?)$/i);if(m){dirs[dirs.length-1]=m[1]+m[3];disc=disc||('cd'+m[2])}}
     const path=dirs.length?dirs.join(' / '):'（アーティスト直下）',bk=path.toLowerCase();
     let al=art.albums.get(bk);if(!al){al={key:bk,names:{},tracks:[],discs:new Set(),depth:dirs.length};art.albums.set(bk,al)}
     al.names[path]=(al.names[path]||0)+1;al.tracks.push(p);if(disc)al.discs.add(disc.toLowerCase());
