@@ -515,12 +515,23 @@ async function playAt(i){
   $('nowS').textContent=`${m.artist} / ${m.album}　${i+1}/${queue.length}`;
   refreshNow();
   try{
-    if(sb.dataset.p===p&&sb.src){
-      const old=au;au=sb;sb=old;old.pause();old.removeAttribute('src');old.dataset.p='';old.load();
-    }else{
-      au.dataset.p=p;au.src=blobs.get(p)||await link(p);
+    let ok=false;
+    if(sb.dataset.p===p&&sb.src&&!document.hidden){
+      // 画面表示中：先読み済みの要素に切り替え（曲間を短く）
+      const old=au;au=sb;sb=old;old.pause();
+      ok=await au.play().then(()=>true,()=>false);
+      if(ok){old.removeAttribute('src');old.dataset.p='';old.load()}
+      else{sb=au;au=old}  // 切り替えが拒否されたら元の要素で再生
     }
-    await au.play().catch(()=>{$('bPlay').textContent='▶'});
+    if(!ok){
+      // 裏に回っているとき（他のタブ・ロック中）は同じ要素のまま差し替える。iOSは別の要素の再生を許さないため
+      const u=(sb.dataset.p===p&&sb.src)?sb.src:(blobs.get(p)||await link(p));
+      if(sb.dataset.p===p){sb.dataset.p=''}
+      au.dataset.p=p;au.src=u;
+      ok=await au.play().then(()=>true,()=>false);
+      if(!ok)$('bPlay').textContent='▶';
+    }
+    if('mediaSession' in navigator)navigator.mediaSession.playbackState=ok?'playing':'paused';
     if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:m.title,artist:m.artist,album:m.album});
     const nx=queue[i+1];
     if(nx&&sb.dataset.p!==nx){const u=blobs.get(nx)||await link(nx).catch(()=>null);if(u&&queue[qi+1]===nx){sb.dataset.p=nx;sb.src=u;sb.preload='auto';sb.load()}}
