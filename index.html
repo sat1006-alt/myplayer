@@ -350,9 +350,13 @@ const sortAlb=(x,y)=>(x.year||9999)-(y.year||9999)||x.title.localeCompare(y.titl
 const sortName=n=>n.replace(/^the\s+/i,'');
 const ROWS='あかさたなはまやらわ';
 function idxOf(n){
-  const c=sortName(n).normalize('NFKC').charAt(0);
+  const c=sortName(n).normalize('NFKD').replace(/[\u0300-\u036f\u3099\u309a]/g,'').charAt(0);
   if(/[a-z]/i.test(c))return c.toUpperCase();
-  if(/[ぁ-ゖァ-ヺ]/.test(c)){const h=String.fromCharCode(c.charCodeAt(0)-(/[ァ-ヺ]/.test(c)?0x60:0));const b='あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';const B='ぁぃぅぇぉがぎぐげござじずぜぞだぢっづでどばびぶべぼぱぴぷぺぽゃゅょゎゔ';const m={'ぁ':'あ','ぃ':'あ','ぅ':'あ','ぇ':'あ','ぉ':'あ','ゔ':'あ','っ':'た','ゃ':'や','ゅ':'や','ょ':'や','ゎ':'わ'};let k=m[h]||h;if('がぎぐげご'.includes(k))k='か';if('ざじずぜぞ'.includes(k))k='さ';if('だぢづでど'.includes(k))k='た';if('ばびぶべぼぱぴぷぺぽ'.includes(k))k='は';const i=b.indexOf(k);return i<0?'あ':ROWS[Math.min(9,i<45?Math.floor(i/5):9)]}
+  if(/[ぁ-ゖァ-ヺ]/.test(c)){
+    let h=/[ァ-ヺ]/.test(c)?String.fromCharCode(c.charCodeAt(0)-0x60):c;
+    const G=['あいうえおぁぃぅぇぉゔ','かきくけこがぎぐげごゕゖ','さしすせそざじずぜぞ','たちつてとだぢづでどっ','なにぬねの','はひふへほばびぶべぼぱぴぷぺぽ','まみむめも','やゆよゃゅょ','らりるれろ','わをんゎゐゑ'];
+    const i=G.findIndex(g=>g.includes(h));return ROWS[i<0?0:i];
+  }
   if(/[\u4e00-\u9fff]/.test(c))return '漢';
   return '#';
 }
