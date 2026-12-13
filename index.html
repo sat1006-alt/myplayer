@@ -295,8 +295,8 @@ function typeOf(name,tracks,discs){
   if(discs>=4||tracks>=60||((/\bbox\b|boxset|box set|ボックス|\b([4-9]|\d\d)\s*cd\b|complete (studio|albums|recordings)|the complete/.test(n))&&(tracks>=25||discs>=3)))return 'box';
   if(/unplugged|acoustic|アコースティック|symphon|orchestra|オーケストラ|orchestral|\bcovers?\b|tribute|re-?recorded|re-?recordings|soundtrack|サウンドトラック|サントラ|\bost\b/.test(n))return 'proj';
   if(/(?:^|[-–(\[:.]\s*)live\b|\blive (?:at|in|from|on|and|&|era|\d)|\blive\s*[)\]]|\blive$|\(live|in concert|unplugged|ライヴ|ライブ|武道館|at budokan|comes alive|bootleg|(?:^|[-–]\s*)alive\s*(?:!|\b(?:ii|iii|iv)\b|$|[\[(])|symphon\w* alive/.test(n))return 'live';
-  if(/unreleased|outtakes?|\bvaults?\b|from the vault|the lost |lost (tapes|recordings|sessions)|archives? (vol|series)|未発表|蔵出し/.test(n))return 'vault';
   if(/best of|the best|greatest|hits|collection|anthology|essential|singles|ベスト|compilation|the very|retrospective/.test(n))return 'comp';
+  if(/unreleased|outtakes?|\bvaults?\b|lost (tapes|tracks|recordings|sessions|album|episodes|years)|archives? (vol|series)|未発表|蔵出し/.test(n))return 'vault';
   if(/single|\bep\b|シングル|7''|7"|maxi/.test(n)||tracks<=2)return 'single';
   return 'studio';
 }
