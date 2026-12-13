@@ -172,7 +172,7 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
   <input id="seek" type="range" min="0" max="1000" value="0" aria-label="再生位置">
   <div class="tm"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
   <div class="ctl"><button id="bPrev" aria-label="前の曲">⏮</button><button id="bPlay" class="p" aria-label="再生・一時停止">▶</button><button id="bNext" aria-label="次の曲">⏭</button><button id="bQueue" aria-label="再生順">☰</button></div>
-  <audio id="au" preload="auto"></audio>
+  <audio id="au" preload="auto"></audio><audio id="au2" preload="auto"></audio>
 </div>
 
 <script>
@@ -466,7 +466,7 @@ function info(){const c=[...cur.albums.values()].filter(b=>b.chk);$('selInfo').t
 
 /* ---- 再生 ---- */
 let queue=[],qi=-1,linkCache=new Map();
-const au=$('au');
+let au=$('au'),sb=$('au2');
 async function link(p){
   const c=linkCache.get(p);if(c&&c.t>Date.now()-3*3600e3)return c.u;
   const j=await api('files/get_temporary_link',{path:p});linkCache.set(p,{u:j.link,t:Date.now()});return j.link;
@@ -483,10 +483,15 @@ async function playAt(i){
   $('nowS').textContent=`${m.artist} / ${m.album}　${i+1}/${queue.length}`;
   refreshNow();
   try{
-    au.src=await link(p);
+    if(sb.dataset.p===p&&sb.src){
+      const old=au;au=sb;sb=old;old.pause();old.removeAttribute('src');old.dataset.p='';old.load();
+    }else{
+      au.dataset.p=p;au.src=await link(p);
+    }
     await au.play().catch(()=>{$('bPlay').textContent='▶'});
     if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:m.title,artist:m.artist,album:m.album});
-    if(queue[i+1])link(queue[i+1]).catch(()=>{});
+    const nx=queue[i+1];
+    if(nx&&sb.dataset.p!==nx){const u=await link(nx).catch(()=>null);if(u&&queue[qi+1]===nx){sb.dataset.p=nx;sb.src=u;sb.preload='auto';sb.load()}}
   }catch(e){log('再生エラー: '+e.message);if(e.message==='LOGIN')needLogin()}
 }
 function start(tracks,shuffle){
@@ -496,13 +501,16 @@ function start(tracks,shuffle){
 }
 const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
 let seeking=false;
-au.ontimeupdate=()=>{if(seeking)return;$('tCur').textContent=fmt(au.currentTime);$('tDur').textContent=fmt(au.duration);$('seek').value=au.duration?Math.round(au.currentTime/au.duration*1000):0};
+function bindAu(el){
+  el.ontimeupdate=()=>{if(el!==au||seeking)return;$('tCur').textContent=fmt(au.currentTime);$('tDur').textContent=fmt(au.duration);$('seek').value=au.duration?Math.round(au.currentTime/au.duration*1000):0};
+  el.onplay=()=>{if(el===au)$('bPlay').textContent='⏸'};
+  el.onpause=()=>{if(el===au)$('bPlay').textContent='▶'};
+  el.onended=()=>{if(el===au)playAt(qi+1)};
+  el.onerror=()=>{if(el===au){if(qi>=0&&au.src){linkCache.delete(queue[qi]);log('読み込み失敗、次の曲へ');setTimeout(()=>playAt(qi+1),800)}}else{el.dataset.p=''}};
+}
+bindAu(au);bindAu(sb);
 $('seek').oninput=()=>{seeking=true;$('tCur').textContent=fmt($('seek').value/1000*(au.duration||0))};
 $('seek').onchange=()=>{if(au.duration)au.currentTime=$('seek').value/1000*au.duration;seeking=false};
-au.onplay=()=>$('bPlay').textContent='⏸';
-au.onpause=()=>$('bPlay').textContent='▶';
-au.onended=()=>playAt(qi+1);
-au.onerror=()=>{if(qi>=0&&au.src){linkCache.delete(queue[qi]);log('読み込み失敗、次の曲へ');setTimeout(()=>playAt(qi+1),800)}};
 if('mediaSession' in navigator){
   navigator.mediaSession.setActionHandler('nexttrack',()=>playAt(qi+1));
   navigator.mediaSession.setActionHandler('previoustrack',()=>playAt(Math.max(0,qi-1)));
