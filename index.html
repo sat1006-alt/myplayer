@@ -287,7 +287,7 @@ async function addPending(d){
 }
 
 /* ---- 分類と表示名 ---- */
-const DISC=/^(cd|disc|disk|dvd|vol|volume|side|part)\s*[.\-_]?\s*\d+$|^\d+$|^(cd|disc|disk)\s*[a-z]$|^(cd|disc)\d+\b/i;
+const DISC=/^(cd|disc|disk|dvd|vol|volume|side|part)\s*[.\-_]?\s*\d+$|^\d+$|^(cd|disc|disk)\s*[a-z]$|^(cd|disc|disk)\s*[.\-_]?\s*(?:i{1,3}|iv|vi{0,3}|ix|x)$|^(cd|disc)\d+\b/i;
 const PURE=[[/^(live|live albums?|ライブ|ライヴ)$/i,'live'],[/^(box|box ?sets?)$/i,'box'],[/^(singles?|eps?|singles?,? eps?.*|シングル)$/i,'single'],[/^(best|best albums?|compilations?|ベスト|ベスト盤)$/i,'comp']];
 function yearOf(s){let m=s.match(/^\s*[\[(]?((?:19|20)\d\d)/)||s.match(/[\[(（]((?:19|20)\d\d)[\])）.\-\/]/)||s.match(/(?:^|\D)((?:19[5-9]|20[0-3])\d)(?:\D|$)/);return m?+m[1]:null}
 function typeOf(name,tracks,discs){
