@@ -108,6 +108,8 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
       <div class="row yr"><span class="msg">発売年</span><input id="y1" inputmode="numeric" placeholder="から"><span class="msg">〜</span><input id="y2" inputmode="numeric" placeholder="まで"><button id="bYr">適用</button></div>
       <div class="acts"><button class="p" id="bShuf">⤮ チェックした盤をシャッフル</button><button id="bSeq">▶ 順に再生</button></div>
       <div class="msg" id="selInfo" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:10px"><input id="eraName" placeholder="時代の名前（例：LAメタル期）" style="flex:1"><button id="bEraSave">今のチェックを時代として保存</button></div>
+      <div class="row hide" id="eraDelRow" style="margin-top:8px"><button id="bEraDel">選んでいる時代を削除</button><span class="msg">この端末で作った時代だけ削除できます</span></div>
     </div>
     <div class="msg" style="margin:4px 0 2px">アルバム名を押すと曲が開きます。種類のラベルを押すと種類を直せます。</div>
     <div id="albums"></div>
@@ -216,7 +218,7 @@ async function loadSettings(){
 
 /* ---- 曲の一覧 ---- */
 let files=new Map();
-let model=null, settings={}, tov={}, songs=[], hits=[];
+let model=null, settings={}, tov={}, songs=[], hits=[], myEras={};
 const rootDepth=ROOT.split('/').filter(Boolean).length;
 const rel=p=>p.split('/').filter(Boolean).slice(rootDepth);
 function apply(entries){
@@ -342,10 +344,10 @@ function renderList(){
   const npA=np&&songIndex().get(np)?.a;
   $('list').innerHTML=sh+arr.slice(0,400).map(a=>`<a href="#" data-k="${esc(a.key)}" class="${a===npA?'on':''}"><span>${a===npA?'♪ ':''}${esc(a.name)}</span><small>${a.albums.size}枚</small></a>`).join('')+(arr.length>400?'<p class="msg">ほか '+(arr.length-400)+' 組。検索で絞ってください。</p>':'');
 }
-function erasFor(name){const e=settings.eras||{};const k=Object.keys(e).find(x=>x.toLowerCase()===name.toLowerCase());return k?e[k]:[]}
+function erasFor(name){const e=settings.eras||{};const k=Object.keys(e).find(x=>x.toLowerCase()===name.toLowerCase());return [...(k?e[k]:[]),...(myEras[name.toLowerCase()]||[]).map(x=>({...x,mine:1}))]}
 function openArtist(k){
   cur=model.get(k);if(!cur)return;
-  sel={types:new Set(['studio']),y1:null,y2:null,ranges:null,era:null};$('y1').value=$('y2').value='';
+  sel={types:new Set(['studio']),y1:null,y2:null,ranges:null,era:null,albums:null};$('eraName').value='';$('y1').value=$('y2').value='';
   $('aName').textContent=cur.name;
   let tr=0;for(const b of cur.albums.values())tr+=b.tracks.length;
   $('aStat').textContent=`アルバム ${cur.albums.size} ・ 曲 ${tr}`;
@@ -354,9 +356,11 @@ function openArtist(k){
 }
 function renderEras(){
   const eras=erasFor(cur.name);show('eraWrap',eras.length);
-  $('eras').innerHTML=eras.map((e,i)=>`<button class="chip ${sel.era===i?'on':''}" data-i="${i}">${esc(e.name)}<small>${esc(e.label||(e.ranges||[[e.from,e.to]]).map(r=>(r[0]||'')+'–'+(r[1]||'')).join(', '))}</small></button>`).join('');
+  $('eras').innerHTML=eras.map((e,i)=>`<button class="chip ${sel.era===i?'on':''}" data-i="${i}">${e.mine?'★ ':''}${esc(e.name)}<small>${esc(e.label||(e.albums?e.albums.length+'枚':(e.ranges||[[e.from,e.to]]).map(r=>(r[0]||'')+'–'+(r[1]||'')).join(', ')))}</small></button>`).join('');
+  show('eraDelRow',sel.era!=null&&eras[sel.era]?.mine);
 }
 function inSel(b){
+  if(sel.albums)return sel.albums.has(b.title.toLowerCase());
   if(!sel.types.has(b.type))return false;
   const R=sel.ranges||((sel.y1||sel.y2)?[[sel.y1,sel.y2]]:null);
   if(R){if(!b.year)return false;if(!R.some(r=>(!r[0]||b.year>=r[0])&&(!r[1]||b.year<=r[1])))return false}
@@ -446,19 +450,34 @@ $('list').onclick=e=>{
   openArtist(a.dataset.k);
 };
 $('bBack').onclick=()=>{show('vArtist',0);show('vList',1);renderList()};
-$('types').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;sel.types.has(t)?sel.types.delete(t):sel.types.add(t);renderArtist(true)};
+$('types').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;if(sel.albums){sel.albums=null;sel.era=null;renderEras()}sel.types.has(t)?sel.types.delete(t):sel.types.add(t);renderArtist(true)};
 $('eras').onclick=e=>{
   const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;
-  if(sel.era===i){sel.era=null;sel.ranges=null}else{const er=erasFor(cur.name)[i];sel.era=i;sel.ranges=er.ranges||[[er.from,er.to]]}
+  if(sel.era===i){sel.era=null;sel.ranges=null;sel.albums=null}else{const er=erasFor(cur.name)[i];sel.era=i;sel.albums=er.albums?new Set(er.albums.map(x=>x.toLowerCase())):null;sel.ranges=er.albums?null:(er.ranges||[[er.from,er.to]])}
   $('y1').value=$('y2').value='';sel.y1=sel.y2=null;renderEras();renderArtist(true);
 };
-$('bYr').onclick=()=>{sel.y1=+$('y1').value||null;sel.y2=+$('y2').value||null;sel.era=null;sel.ranges=null;renderEras();renderArtist(true)};
+$('bYr').onclick=()=>{sel.y1=+$('y1').value||null;sel.y2=+$('y2').value||null;sel.era=null;sel.ranges=null;sel.albums=null;renderEras();renderArtist(true)};
 $('albums').onclick=e=>{
   const c=e.target.closest('[data-b]');if(c){cur.albums.get(c.dataset.b).chk=c.checked;info();return}
   const p=e.target.closest('[data-pa]');if(p){start(cur.albums.get(p.dataset.pa).tracks,false);return}
   const ty=e.target.closest('[data-ty]');if(ty){cycleType(cur.albums.get(ty.dataset.ty));return}
   const tr=e.target.closest('[data-tr]');if(tr){e.preventDefault();const b=cur.albums.get(tr.dataset.tr);queue=b.tracks.slice();playAt(+tr.dataset.i);return}
   const op=e.target.closest('[data-op]');if(op){const b=cur.albums.get(op.dataset.op);b.open=!b.open;renderArtist(false);return}
+};
+async function pendEra(){const p=(await iget('pending'))||{na:[],nb:[],gb:[]};p.er=myEras;await iset('pending',p)}
+$('bEraSave').onclick=async()=>{
+  const n=$('eraName').value.trim(),c=[...cur.albums.values()].filter(b=>b.chk);
+  if(!n){$('selInfo').textContent='時代の名前を入れてください';return}
+  if(!c.length){$('selInfo').textContent='アルバムにチェックを入れてください';return}
+  const k=cur.name.toLowerCase(),L=(myEras[k]||[]).filter(e=>e.name!==n);
+  L.push({name:n,albums:c.sort(sortAlb).map(b=>b.title)});myEras[k]=L;await iset('eras',myEras);await pendEra();
+  $('eraName').value='';$('selInfo').textContent='「'+n+'」を保存しました（'+c.length+'枚）';renderEras();
+};
+$('bEraDel').onclick=async()=>{
+  if(!confirmBtn($('bEraDel')))return;
+  const er=erasFor(cur.name)[sel.era];if(!er||!er.mine)return;
+  const k=cur.name.toLowerCase();myEras[k]=(myEras[k]||[]).filter(e=>e.name!==er.name);if(!myEras[k].length)delete myEras[k];
+  await iset('eras',myEras);await pendEra();sel.era=null;sel.albums=null;renderEras();renderArtist(true);
 };
 async function cycleType(b){
   const ks=TYPES.map(t=>t[0]);b.type=ks[(ks.indexOf(b.type)+1)%ks.length];
@@ -486,6 +505,7 @@ $('bDiff').onclick=async()=>{
   L.push('■新しいアルバム（'+p.nb.length+'）',...p.nb.map(v=>v[0]+' / '+v[1]));
   L.push('■消えたアルバム（'+p.gb.length+'）',...p.gb.map(v=>v[0]+' / '+v[1]));
   L.push('■種類を手直ししたアルバム（'+(p.tv||[]).length+'）',...(p.tv||[]).map(v=>v[0].replace('|',' / ')+' → '+LBL[v[1]]));
+  const er=p.er||{};L.push('■この端末で作った時代（'+Object.keys(er).length+'組）');for(const [a,es] of Object.entries(er))for(const e of es)L.push(a+' ｜ '+e.name+' ｜ '+e.albums.join(' / '));
   $('diffTxt').value=L.join('\n');show('diffBox',1);
 };
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('diffTxt').value);$('bCopy').textContent='コピーしました'}catch(e){$('diffTxt').select();$('bCopy').textContent='選択したのでコピーしてください'}};
@@ -494,7 +514,7 @@ $('bScan').onclick=async()=>{$('bScan').disabled=true;try{await fullScan();show(
 function needLogin(){show('vLogin',1);show('vScan',0)}
 
 async function ready(){
-  settings=await loadSettings();tov=(await iget('tov'))||{};
+  settings=await loadSettings();tov=(await iget('tov'))||{};myEras=(await iget('eras'))||{};
   const arr=await iget('files');files=new Map((arr||[]).map(p=>[p.toLowerCase(),p]));
   build();renderList();
   const qa=new URLSearchParams(location.search).get('a');
