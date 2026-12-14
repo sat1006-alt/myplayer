@@ -57,6 +57,7 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
       <button id="bUpd" class="p">更新（新しい曲を読み込む）</button>
       <button id="bDiff">Claudeに渡す差分</button>
       <button id="bTodo">時代づけ候補をダウンロード</button>
+      <button id="bTov">種類を手直しした盤</button>
       <button id="bRescan">全件読み直し</button>
       <button id="bLogout">ログアウト</button>
     </div>
@@ -64,6 +65,10 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
       <p class="msg">前回「渡した」を押してから増えた・消えたアルバムと、種類を手直ししたアルバムです。コピーしてClaudeのチャットに貼ってください。</p>
       <textarea id="diffTxt" readonly></textarea>
       <div class="row"><button class="p" id="bCopy">コピー</button><button id="bClear">渡したので消す</button></div>
+    </div>
+    <div id="tovBox" class="hide">
+      <p class="msg">この端末で種類を手直しした盤です。間違えて変えたものは「元に戻す」で自動判定（Claudeの設定があればそれ）に戻ります。</p>
+      <div id="tovList"></div>
     </div>
     <div id="todoBox" class="hide">
       <p class="msg" id="todoMsg"></p>
@@ -97,6 +102,9 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
   .pill{border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:11px;line-height:20px;background:var(--bg2);color:var(--ink)}
   .pill.ty{border:0;background:none;padding:0;color:var(--sub);cursor:pointer;font-size:12px}
   .pill.ty i{font-style:normal;opacity:.45;margin-left:2px}
+  .pill.ty select{-webkit-appearance:none;appearance:none;background:none;border:0;color:inherit;font:inherit;padding:0;margin:0;cursor:pointer}
+  #tovList .r{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+  #tovList .r button{min-height:30px;font-size:12px;padding:0 10px;flex:none}
   .grp{color:var(--sub)}
   .alb>button{flex:none;min-height:38px;width:44px;padding:0}
   .trk{padding:0 0 8px 58px;border-bottom:1px solid var(--line)}
@@ -510,7 +518,7 @@ function renderArtist(reset){
   const tog=nShow<al.length?`<div class="showall"><span>${showAll?`全${al.length}枚を表示中`:`選んだ条件の${nShow}枚を表示中（全${al.length}枚）`}</span><button data-showall="1">${showAll?'選んだものだけ表示':'すべて表示'}</button></div>`:'';
   const row=b=>{
     const playing=np&&b.tracks.includes(np);
-    return `<div class="alb ${playing?'pl':''}"><input type="checkbox" data-b="${esc(b.key)}" ${b.chk?'checked':''} aria-label="シャッフルに入れる"><div class="yb">${b.year||'—'}</div><div class="t" data-op="${esc(b.key)}"><b>${playing?'♪ ':''}${esc(b.title)}</b><div class="m"><span class="pill ty" data-ty="${esc(b.key)}">${LBL[b.type]}<i>✎</i></span><span>${b.tracks.length}曲${b.discs.size>1?'・'+b.discs.size+'枚組':''}</span>${b.group?`<span class="grp">${esc(b.group)}</span>`:''}${b.year?'':'<span>発売年No data</span>'}</div></div><button data-pa="${esc(b.key)}" aria-label="アルバムを再生">▶</button></div>`+
+    return `<div class="alb ${playing?'pl':''}"><input type="checkbox" data-b="${esc(b.key)}" ${b.chk?'checked':''} aria-label="シャッフルに入れる"><div class="yb">${b.year||'—'}</div><div class="t" data-op="${esc(b.key)}"><b>${playing?'♪ ':''}${esc(b.title)}</b><div class="m"><label class="pill ty"><select data-ty="${esc(b.key)}" aria-label="種類を直す">${TYPES.map(t=>`<option value="${t[0]}"${t[0]===b.type?' selected':''}>${t[1]}</option>`).join('')}</select><i>✎</i></label><span>${b.tracks.length}曲${b.discs.size>1?'・'+b.discs.size+'枚組':''}</span>${b.group?`<span class="grp">${esc(b.group)}</span>`:''}${b.year?'':'<span>発売年No data</span>'}</div></div><button data-pa="${esc(b.key)}" aria-label="アルバムを再生">▶</button></div>`+
       (b.open?'<div class="trk">'+b.tracks.map((p,i)=>`<a href="#" data-tr="${esc(b.key)}" data-i="${i}" class="${p===np?'on':''}"><i>${p===np?'♪':i+1}</i><span>${esc(b.names2[i])}</span></a>`).join('')+'</div>':'');
   };
   $('albums').innerHTML=tog+curSecs.map((sc,i)=>(sc.name?`<div class="sec"><input type="checkbox" data-sec="${i}" ${sc.list.every(b=>b.chk)?'checked':''} aria-label="この時代をまとめて選ぶ"><b>${esc(sc.name)}</b><small>${sc.list.length}枚</small></div>`:'')+sc.list.map(row).join('')).join('');
@@ -640,12 +648,13 @@ $('eras').onclick=e=>{
   $('y1').value=$('y2').value='';sel.y1=sel.y2=null;renderEras();renderArtist(true);
 };
 $('bYr').onclick=()=>{sel.y1=+$('y1').value||null;sel.y2=+$('y2').value||null;sel.eras.clear();renderEras();renderArtist(true)};
+$('albums').onchange=e=>{const ty=e.target.closest('select[data-ty]');if(ty)setType(cur.albums.get(ty.dataset.ty),ty.value)};
 $('albums').onclick=e=>{
   if(e.target.closest('[data-showall]')){showAll=!showAll;renderArtist(false);return}
   const sc=e.target.closest('[data-sec]');if(sc){const on=sc.checked;curSecs[+sc.dataset.sec].list.forEach(b=>b.chk=on);renderArtist(false);return}
   const c=e.target.closest('[data-b]');if(c){cur.albums.get(c.dataset.b).chk=c.checked;info();return}
   const p=e.target.closest('[data-pa]');if(p){start(cur.albums.get(p.dataset.pa).tracks,false);return}
-  const ty=e.target.closest('[data-ty]');if(ty){cycleType(cur.albums.get(ty.dataset.ty));return}
+  if(e.target.closest('.pill.ty'))return;
   const tr=e.target.closest('[data-tr]');if(tr){e.preventDefault();const b=cur.albums.get(tr.dataset.tr);queue=b.tracks.slice();playAt(+tr.dataset.i);return}
   const op=e.target.closest('[data-op]');if(op){const b=cur.albums.get(op.dataset.op);b.open=!b.open;renderArtist(false);return}
 };
@@ -664,8 +673,8 @@ $('bEraDel').onclick=async()=>{
   const k=cur.name.toLowerCase();myEras[k]=(myEras[k]||[]).filter(e=>!del.includes(e.name));if(!myEras[k].length)delete myEras[k];
   await iset('eras',myEras);await pendEra();sel.eras.clear();renderEras();renderArtist(true);
 };
-async function cycleType(b){
-  const ks=TYPES.map(t=>t[0]);b.type=ks[(ks.indexOf(b.type)+1)%ks.length];
+async function setType(b,t){
+  if(!b||b.type===t)return;b.type=t;
   const k=b.fp;tov[k]=b.type;await iset('tov',tov);
   const p=(await iget('pending'))||{na:[],nb:[],gb:[]};p.tv=(p.tv||[]).filter(x=>x[0]!==k);p.tv.push([k,b.type,cur.name+' / '+b.title]);await iset('pending',p);
   b.chk=inSel(b);b.pin=1;renderArtist(false);
@@ -714,6 +723,19 @@ $('bTodo').onclick=()=>{
   const t=['アーティスト\tスタジオ盤\t全アルバム\t年\tジャンル',...R.map(r=>r.join('\t'))].join('\n');
   $('todoTxt').value=t;$('todoMsg').textContent=`スタジオ盤8枚以上で、時代（Claude調査・★）がまだないアーティスト ${R.length}組。スタジオ盤の多い順です。ファイルをClaudeに渡すか、コピーして貼ってください。`;
   show('todoBox',1);todoDl(t);
+};
+function renderTov(){
+  const fp=new Map();for(const a of model.values())for(const b of a.albums.values())fp.set(b.fp,[a,b]);
+  const ks=Object.keys(tov).filter(k=>k.split('|').length===3);
+  const rows=ks.map(k=>{const h=fp.get(k);return {k,n:h?h[0].name+' / '+h[1].title:k,t:tov[k]}}).sort((x,y)=>x.n.localeCompare(y.n,'ja'));
+  $('tovList').innerHTML=rows.length?rows.map(r=>`<div class="r"><span>${esc(r.n)}：<b>${LBL[r.t]||r.t}</b></span><button data-untov="${esc(r.k)}">元に戻す</button></div>`).join(''):'<p class="msg">手直しした盤はありません。</p>';
+}
+$('bTov').onclick=()=>{renderTov();show('tovBox',1)};
+$('tovList').onclick=async e=>{
+  const u=e.target.closest('[data-untov]');if(!u)return;const k=u.dataset.untov;
+  delete tov[k];await iset('tov',tov);
+  const p=(await iget('pending'))||{na:[],nb:[],gb:[]};p.tv=(p.tv||[]).filter(x=>x[0]!==k);await iset('pending',p);
+  build();if(cur)cur=model.get(cur.key)||cur;renderTov();
 };
 $('bTodoDl').onclick=()=>todoDl($('todoTxt').value);
 $('bTodoCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('todoTxt').value);$('bTodoCopy').textContent='コピーしました'}catch(e){$('todoTxt').select();$('bTodoCopy').textContent='選択したのでコピーしてください'}};
