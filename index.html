@@ -136,6 +136,7 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
       <div class="lbl">種類</div>
       <div class="chips sc seg" id="types"></div>
       <div id="eraWrap" class="hide"><div class="lbl">時代</div><div class="chips sc" id="eras"></div></div>
+      <button class="p hide" id="bEraGo" style="width:100%;font-size:17px;min-height:52px;margin:4px 0 10px"></button>
       <div class="acts"><button class="p" id="bShuf">⤮ シャッフル</button><button id="bSeq">▶ 順に再生</button></div>
       <div class="msg" id="selInfo" style="margin-top:8px"></div>
       <details class="more"><summary>年で絞る・時代を保存</summary>
@@ -173,6 +174,7 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
   #list h3.ixh{scroll-margin-top:calc(var(--hh,120px) + 4px);font-size:15px;color:var(--ac);margin:18px 0 0;padding-bottom:4px;border-bottom:1px solid var(--line)}
   body.abc #list{padding-right:26px}
   #list a small.g{display:block;margin-top:2px}
+  #list a small.notag{opacity:.55;font-style:normal}
   </style>
   <div id="vList">
     <div class="msg" id="stat"></div>
@@ -262,6 +264,12 @@ async function api(ep,arg,retry){
   if(r.status===429){await new Promise(s=>setTimeout(s,(+r.headers.get('Retry-After')||5)*1000));return api(ep,arg,retry)}
   if(!r.ok){const e=new Error(r.status+' '+await r.text());e.status=r.status;throw e}
   return r.json();
+}
+async function loadGenres(){
+  // 今日のアーティストの「同期」が /MusicPlayer/genres/ に日付つきで書き出す。いちばん新しいものを使う（なければ従来の genres.json）
+  try{const j=await api('files/list_folder',{path:'/MusicPlayer/genres'});const f=j.entries.filter(e=>e['.tag']==='file'&&/^genres-\d+\.json$/.test(e.name)).sort((x,y)=>y.name.localeCompare(x.name))[0];
+    if(f){const g=await loadSettings(f.path_lower);if(g&&g.artists)return g}}catch(e){}
+  return loadSettings('/MusicPlayer/genres.json');
 }
 async function loadSettings(path=SETTINGS){
   try{
@@ -427,7 +435,8 @@ function idxOf(n){
   return '#';
 }
 let curIdx=null;
-const genOf=a=>(genres.artists||{})[norm(a.name)]?.sg||[];
+const genRec=a=>{const A=genres.artists||{},k=norm(a.name);return A[k]||A[(genres.aliases||{})[k]]||null};
+const genOf=a=>genRec(a)?.sg||[];
 function renderGenIdx(){
   const c={};let none=0;for(const a of model.values()){const g=genOf(a);if(!g.length)none++;for(const x of g)c[x]=(c[x]||0)+1}
   const keys=Object.keys(c).sort((x,y)=>c[y]-c[x]);if(none)keys.push('（未登録）');c['（未登録）']=none;
@@ -465,7 +474,7 @@ function renderList(){
   const gh=(!q&&listMode==='gen'&&arr.length)?`<button class="p" id="bGenShuf" style="margin:8px 0 4px">⤮ 「${esc(curGen)}」のスタジオ盤をシャッフル（${arr.length}組）</button>`:'';
   genArr=arr;
   const kh=kana&&arr.length?`<h3 class="ixh">${esc(curIdx)}　<small>${arr.length}組</small></h3>`:'';
-  $('list').innerHTML=gh+kh+(q&&arr.length?'<h3>アーティスト '+arr.length+'件</h3>':'')+(arr.length||hits.length?'':(q?'<p class="msg">該当なし</p>':''))+(abc?arr:arr.slice(0,400)).map((a,i,L)=>(abc&&(i===0||L[i-1].idx!==a.idx)?`<h3 class="ixh" id="ix-${esc(a.idx)}">${esc(a.idx)}</h3>`:'')+`<a href="#" data-k="${esc(a.key)}" class="${a===npA?'on':''}"><span>${a===npA?'♪ ':''}${esc(a.name)}${genOf(a).length?`<small class="g">${esc(genOf(a).slice(0,2).join(' ・ '))}</small>`:''}</span><small>${a.albums.size}枚</small></a>`).join('')+(!abc&&arr.length>400?'<p class="msg">ほか '+(arr.length-400)+' 組。検索で絞ってください。</p>':'')+sh;
+  $('list').innerHTML=gh+kh+(q&&arr.length?'<h3>アーティスト '+arr.length+'件</h3>':'')+(arr.length||hits.length?'':(q?'<p class="msg">該当なし</p>':''))+(abc?arr:arr.slice(0,400)).map((a,i,L)=>(abc&&(i===0||L[i-1].idx!==a.idx)?`<h3 class="ixh" id="ix-${esc(a.idx)}">${esc(a.idx)}</h3>`:'')+`<a href="#" data-k="${esc(a.key)}" class="${a===npA?'on':''}"><span>${a===npA?'♪ ':''}${esc(a.name)}${genOf(a).length?`<small class="g">${esc(genOf(a).slice(0,2).join(' ・ '))}</small>`:'<small class="g notag">タグなし</small>'}</span><small>${a.albums.size}枚</small></a>`).join('')+(!abc&&arr.length>400?'<p class="msg">ほか '+(arr.length-400)+' 組。検索で絞ってください。</p>':'')+sh;
 }
 function erasFor(name){
   const e=settings.eras||{};const k=Object.keys(e).find(x=>x.toLowerCase()===name.toLowerCase());
@@ -483,8 +492,13 @@ function openArtist(k){
   let tr=0;for(const b of cur.albums.values())tr+=b.tracks.length;
   $('aStat').textContent=`アルバム ${cur.albums.size} ・ 曲 ${tr}`;
   $('aGen').innerHTML=genOf(cur).map(g=>`<span class="pill gp" data-gp="${esc(g)}">${esc(g)}</span>`).join('');
-  show('vList',0);show('vArtist',1);scrollTo(0,0);
+  show('bEraGo',0);show('vList',0);show('vArtist',1);scrollTo(0,0);
   renderEras();renderArtist(true);
+}
+function openEra(name){
+  const E=erasFor(cur.name);const i=E.findIndex(x=>x.name===name);if(i<0)return;
+  sel.eras=new Set([i]);renderEras();renderArtist(true);
+  const b=$('bEraGo');b.textContent='⤮ 「'+name+'」をシャッフル';show('bEraGo',1);
 }
 function renderEras(){
   const eras=erasFor(cur.name);show('eraWrap',eras.length);
@@ -652,8 +666,8 @@ addEventListener('resize',setHH);setHH();
 $('mode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;listMode=b.dataset.m;[...$('mode').children].forEach(x=>x.classList.toggle('on',x===b));renderList()};
 $('aGen').onclick=e=>{const g=e.target.closest('[data-gp]');if(!g)return;listMode='gen';curGen=g.dataset.gp;[...$('mode').children].forEach(x=>x.classList.toggle('on',x.dataset.m==='gen'));$('q').value='';show('vArtist',0);show('vList',1);renderList();scrollTo(0,0)};
 $('bBack').onclick=()=>{show('vArtist',0);show('vList',1);renderList()};
-$('types').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;sel.types.has(t)?sel.types.delete(t):sel.types.add(t);renderArtist(true)};
-$('eras').onclick=e=>{
+$('types').onclick=e=>{show('bEraGo',0);const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;sel.types.has(t)?sel.types.delete(t):sel.types.add(t);renderArtist(true)};
+$('eras').onclick=e=>{show('bEraGo',0);
   const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;
   sel.eras.has(i)?sel.eras.delete(i):sel.eras.add(i);
   $('y1').value=$('y2').value='';sel.y1=sel.y2=null;renderEras();renderArtist(true);
@@ -694,6 +708,7 @@ async function setType(b,t){
 }
 const chosen=()=>[...cur.albums.values()].filter(b=>b.chk).sort(sortAlb).flatMap(b=>b.tracks);
 $('bShuf').onclick=()=>{const t=chosen();t.length?start(t,true):$('selInfo').textContent='アルバムが選ばれていません'};
+$('bEraGo').onclick=()=>{show('bEraGo',0);$('bShuf').click()};
 $('bSeq').onclick=()=>{const t=chosen();t.length?start(t,false):$('selInfo').textContent='アルバムが選ばれていません'};
 $('bMenu').onclick=()=>show('vMenu',$('vMenu').classList.contains('hide'));
 $('bUpd').onclick=async()=>{
@@ -758,11 +773,11 @@ $('bScan').onclick=async()=>{$('bScan').disabled=true;try{await fullScan();show(
 function needLogin(){show('vLogin',1);show('vScan',0)}
 
 async function ready(){
-  [settings,genres]=await Promise.all([loadSettings(),loadSettings('/MusicPlayer/genres.json')]);tov=(await iget('tov'))||{};myEras=(await iget('eras'))||{};
+  [settings,genres]=await Promise.all([loadSettings(),loadGenres()]);tov=(await iget('tov'))||{};myEras=(await iget('eras'))||{};
   const arr=await iget('files');files=new Map((arr||[]).map(p=>[p.toLowerCase(),p]));
   build();renderScrub();renderList();setHH();
   const qa=new URLSearchParams(location.search).get('a');
-  if(qa){const n=norm(qa);const hit=[...model.values()].find(x=>norm(x.name)===n);if(hit)openArtist(hit.key);else{$('q').value=qa;renderList()}}
+  if(qa){const n=norm(qa),al=(genres.aliases||{});const hit=[...model.values()].find(x=>norm(x.name)===n)||[...model.values()].find(x=>al[norm(x.name)]===n);if(hit){openArtist(hit.key);const qe=new URLSearchParams(location.search).get('e');if(qe)openEra(qe)}else{$('q').value=qa;renderList()}}
 }
 
 /* ---- 起動 ---- */
