@@ -493,7 +493,7 @@ function renderArtist(reset){
   const al=[...cur.albums.values()].sort(sortAlb);
   const cnt={};for(const b of al)cnt[b.type]=(cnt[b.type]||0)+1;
   $('types').innerHTML=TYPES.filter(t=>cnt[t[0]]).map(t=>`<button class="chip ${sel.types.has(t[0])&&!sel.eras.size?'on':''}" data-t="${t[0]}">${t[1]}<small>${cnt[t[0]]}</small></button>`).join('');
-  if(reset)for(const b of al)b.chk=inSel(b);
+  if(reset)for(const b of al){b.chk=inSel(b);b.pin=0}
   const np=queue[qi];
   const E=erasFor(cur.name).map((e,i)=>({e,i})).filter(x=>!x.e.auto);
   const used=new Set();curSecs=[];
@@ -504,9 +504,9 @@ function renderArtist(reset){
   const rest=al.filter(b=>!used.has(b));
   if(curSecs.length){for(const [t,l] of TYPES){const list=rest.filter(b=>b.type===t);if(list.length)curSecs.push({name:(t==='studio'?'時代未設定のスタジオ盤':l),list})}}
   else curSecs.push({name:null,list:al});
-  // 選んだ種類・時代・年に合うアルバムだけ表示（手でチェックしたものは残す）
-  const nShow=al.filter(b=>inSel(b)||b.chk).length;
-  if(!showAll){curSecs=curSecs.map(sc=>({name:sc.name,list:sc.list.filter(b=>inSel(b)||b.chk)})).filter(sc=>sc.list.length)}
+  // 選んだ種類・時代・年に合うアルバムだけ表示（手でチェックしたもの・種類を手直ししたものは残す）
+  const nShow=al.filter(b=>inSel(b)||b.chk||b.pin).length;
+  if(!showAll){curSecs=curSecs.map(sc=>({name:sc.name,list:sc.list.filter(b=>inSel(b)||b.chk||b.pin)})).filter(sc=>sc.list.length)}
   const tog=nShow<al.length?`<div class="showall"><span>${showAll?`全${al.length}枚を表示中`:`選んだ条件の${nShow}枚を表示中（全${al.length}枚）`}</span><button data-showall="1">${showAll?'選んだものだけ表示':'すべて表示'}</button></div>`:'';
   const row=b=>{
     const playing=np&&b.tracks.includes(np);
@@ -668,7 +668,7 @@ async function cycleType(b){
   const ks=TYPES.map(t=>t[0]);b.type=ks[(ks.indexOf(b.type)+1)%ks.length];
   const k=b.fp;tov[k]=b.type;await iset('tov',tov);
   const p=(await iget('pending'))||{na:[],nb:[],gb:[]};p.tv=(p.tv||[]).filter(x=>x[0]!==k);p.tv.push([k,b.type,cur.name+' / '+b.title]);await iset('pending',p);
-  b.chk=inSel(b);renderArtist(false);
+  b.chk=inSel(b);b.pin=1;renderArtist(false);
 }
 const chosen=()=>[...cur.albums.values()].filter(b=>b.chk).sort(sortAlb).flatMap(b=>b.tracks);
 $('bShuf').onclick=()=>{const t=chosen();t.length?start(t,true):$('selInfo').textContent='アルバムが選ばれていません'};
