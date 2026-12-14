@@ -102,6 +102,9 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
   .pill{border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:11px;line-height:20px;background:var(--bg2);color:var(--ink)}
   .pill.ty{border:0;background:none;padding:0;color:var(--sub);cursor:pointer;font-size:12px}
   .pill.ty i{font-style:normal;opacity:.45;margin-left:2px}
+  #undoBar{position:fixed;left:50%;transform:translateX(-50%);bottom:170px;z-index:50;display:none;gap:10px;align-items:center;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 14px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+  #undoBar.on{display:flex}
+  #undoBar button{min-height:32px;font-size:13px;padding:0 12px}
   .pill.ty select{-webkit-appearance:none;appearance:none;background:none;border:0;color:inherit;font:inherit;padding:0;margin:0;cursor:pointer}
   #tovList .r{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
   #tovList .r button{min-height:30px;font-size:12px;padding:0 10px;flex:none}
@@ -580,10 +583,18 @@ async function playAt(i){
     if(nx)prefetch(nx).then(b=>{if(b&&queue[qi+1]===nx&&sb.dataset.p===nx&&!sb.src.startsWith('blob:')){sb.src=b;sb.load()}prefetch(queue[qi+2])});
   }catch(e){log('再生エラー: '+e.message);if(e.message==='LOGIN')needLogin()}
 }
+let prevQ=null,undoT=null;
+function keepPrev(){prevQ=(qi>=0&&queue.length)?{queue:queue.slice(),qi,t:au.currentTime||0}:null}
+function offerUndo(){
+  if(!prevQ)return;let u=$('undoBar');
+  if(!u){u=document.createElement('div');u.id='undoBar';u.innerHTML='<span>再生中の曲を差し替えました</span><button id="bUndo">元に戻す</button>';document.body.appendChild(u);
+    u.querySelector('button').onclick=async()=>{const p=prevQ;prevQ=null;u.classList.remove('on');if(!p)return;queue=p.queue;await playAt(p.qi);try{au.currentTime=p.t}catch(e){}};}
+  u.classList.add('on');clearTimeout(undoT);undoT=setTimeout(()=>u.classList.remove('on'),8000);
+}
 function start(tracks,shuffle){
-  queue=tracks.slice();
+  keepPrev();queue=tracks.slice();
   if(shuffle)for(let i=queue.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[queue[i],queue[j]]=[queue[j],queue[i]]}
-  playAt(0);
+  playAt(0);offerUndo();
 }
 const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
 let seeking=false;
@@ -655,7 +666,7 @@ $('albums').onclick=e=>{
   const c=e.target.closest('[data-b]');if(c){cur.albums.get(c.dataset.b).chk=c.checked;info();return}
   const p=e.target.closest('[data-pa]');if(p){start(cur.albums.get(p.dataset.pa).tracks,false);return}
   if(e.target.closest('.pill.ty'))return;
-  const tr=e.target.closest('[data-tr]');if(tr){e.preventDefault();const b=cur.albums.get(tr.dataset.tr);queue=b.tracks.slice();playAt(+tr.dataset.i);return}
+  const tr=e.target.closest('[data-tr]');if(tr){e.preventDefault();const b=cur.albums.get(tr.dataset.tr);keepPrev();queue=b.tracks.slice();playAt(+tr.dataset.i);offerUndo();return}
   const op=e.target.closest('[data-op]');if(op){const b=cur.albums.get(op.dataset.op);b.open=!b.open;renderArtist(false);return}
 };
 async function pendEra(){const p=(await iget('pending'))||{na:[],nb:[],gb:[]};p.er=myEras;await iset('pending',p)}
@@ -663,7 +674,9 @@ $('bEraSave').onclick=async()=>{
   const n=$('eraName').value.trim(),c=[...cur.albums.values()].filter(b=>b.chk);
   if(!n){$('selInfo').textContent='時代の名前を入れてください';return}
   if(!c.length){$('selInfo').textContent='アルバムにチェックを入れてください';return}
-  const k=cur.name.toLowerCase(),L=(myEras[k]||[]).filter(e=>e.name!==n);
+  const k=cur.name.toLowerCase();
+  if((myEras[k]||[]).some(e=>e.name===n)&&!confirmBtn($('bEraSave'))){$('selInfo').textContent='「'+n+'」はもうあります。もう一度押すと上書きします';return}
+  const L=(myEras[k]||[]).filter(e=>e.name!==n);
   L.push({name:n,albums:c.sort(sortAlb).map(b=>norm(b.title)+'|'+(b.year||'')+'|'),titles:c.map(b=>b.title)});myEras[k]=L;await iset('eras',myEras);await pendEra();
   $('eraName').value='';$('selInfo').textContent='「'+n+'」を保存しました（'+c.length+'枚）';renderEras();
 };
