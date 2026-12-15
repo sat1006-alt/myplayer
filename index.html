@@ -512,9 +512,20 @@ function renderEras(){
   $('eras').innerHTML=eras.map((e,i)=>`<button class="chip ${sel.eras.has(i)?'on':''}" data-i="${i}">${e.mine?'★ ':e.auto?'':e.parallel?'◇ ':'◆ '}${esc(e.name)}<small>${esc(e.label||(e.albums?e.albums.length+'枚':(e.ranges||[[e.from,e.to]]).map(r=>(r[0]||'')+'–'+(r[1]||'')).join(', ')))}</small></button>`).join('');{const o=$('eras').querySelector('.chip.on');if(o){const c=$('eras');c.scrollLeft=Math.max(0,o.offsetLeft-c.offsetLeft-12)}}
   show('eraDelRow',[...sel.eras].some(i=>eras[i]?.mine));
 }
+// シングル・EP は時代のリストに無くても、年で一番近い時代（その時代の年の幅の中、なければ直前の時代）に入れる
+function placeEPs(al){
+  const E=erasFor(cur.name),useAuto=!E.some(x=>!x.auto&&!x.parallel);
+  const span=E.map(er=>{if(er.parallel||(er.auto&&!useAuto))return null;
+    if(er.albums){const ys=al.filter(a=>a.type!=='single'&&a.year&&er.albums.some(k=>keyMatch(k.includes('|')?k:norm(k)+'||',a))).map(a=>a.year);return ys.length?[Math.min(...ys),Math.max(...ys)]:null}
+    const R=er.ranges||[[er.from,er.to]];return [Math.min(...R.map(x=>x[0]||0)),Math.max(...R.map(x=>x[1]||9999))]});
+  for(const b of al){b.epEra=null;if(b.type!=='single'||!b.year)continue;
+    let hit=null,prev=null,first=null;
+    span.forEach((sp,i)=>{if(!sp)return;if(first===null||sp[0]<span[first][0])first=i;if(b.year>=sp[0]&&b.year<=sp[1]&&hit===null)hit=i;if(sp[0]<=b.year&&(prev===null||sp[0]>span[prev][0]))prev=i});
+    b.epEra=hit!==null?hit:prev!==null?prev:first}
+}
 function inRanges(b,R){return !!b.year&&R.some(r=>(!r[0]||b.year>=r[0])&&(!r[1]||b.year<=r[1]))}
 function inSel(b){
-  if(sel.eras.size){const E=erasFor(cur.name);return [...sel.eras].some(i=>{const er=E[i];if(!er)return false;if(er.albums)return er.albums.some(k=>keyMatch(k.includes('|')?k:norm(k)+'||',b));return sel.types.has(b.type)&&inRanges(b,er.ranges||[[er.from,er.to]])})}
+  if(sel.eras.size){if(b.type==='single'&&b.epEra!=null&&sel.eras.has(b.epEra))return b.tracks.length>=3;const E=erasFor(cur.name);return [...sel.eras].some(i=>{const er=E[i];if(!er)return false;if(er.albums)return er.albums.some(k=>keyMatch(k.includes('|')?k:norm(k)+'||',b));return sel.types.has(b.type)&&inRanges(b,er.ranges||[[er.from,er.to]])})}
   if(!sel.types.has(b.type))return false;
   if(erasFor(cur.name).some(er=>er.parallel&&er.albums&&er.albums.some(k=>keyMatch(k.includes('|')?k:norm(k)+'||',b))))return false;
   const R=(sel.y1||sel.y2)?[[sel.y1,sel.y2]]:null;
@@ -525,12 +536,13 @@ function renderArtist(reset){
   const al=[...cur.albums.values()].sort(sortAlb);
   const cnt={};for(const b of al)cnt[b.type]=(cnt[b.type]||0)+1;
   $('types').innerHTML=TYPES.filter(t=>cnt[t[0]]).map(t=>`<button class="chip ${sel.types.has(t[0])&&!sel.eras.size?'on':''}" data-t="${t[0]}">${t[1]}<small>${cnt[t[0]]}</small></button>`).join('');
+  placeEPs(al);
   if(reset)for(const b of al){b.chk=inSel(b);b.pin=0}
   const np=queue[qi];
   const E=erasFor(cur.name).map((e,i)=>({e,i})).filter(x=>!x.e.auto);
   const used=new Set();curSecs=[];
-  for(const {e} of E){
-    const list=al.filter(b=>!used.has(b)&&(e.albums?e.albums.some(k=>keyMatch(k.includes('|')?k:norm(k)+'||',b)):(b.type==='studio'&&inRanges(b,e.ranges||[[e.from,e.to]]))));
+  for(const {e,i} of E){
+    const list=al.filter(b=>!used.has(b)&&((b.type==='single'&&b.epEra===i)||(e.albums?e.albums.some(k=>keyMatch(k.includes('|')?k:norm(k)+'||',b)):(b.type==='studio'&&inRanges(b,e.ranges||[[e.from,e.to]])))));
     list.forEach(b=>used.add(b));if(list.length)curSecs.push({name:(e.mine?'★ ':e.parallel?'◇ ':'◆ ')+e.name+(e.parallel?'（並行ライン）':''),list});
   }
   const rest=al.filter(b=>!used.has(b));
