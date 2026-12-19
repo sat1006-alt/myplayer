@@ -820,9 +820,10 @@ $('bDiff').onclick=async()=>{
 };
 function todoList(){
   const e=settings.eras||{},ek=new Set(Object.keys(e).map(k=>k.toLowerCase()));
+  const ne=new Set((settings.noEras||[]).map(k=>String(k).toLowerCase()));  // 時代を作らない（年代別のまま）と決めた組
   const R=[];
   for(const a of model.values()){
-    const k=a.name.toLowerCase();if(ek.has(k)||myEras[k])continue;
+    const k=a.name.toLowerCase();if(ek.has(k)||ne.has(k)||myEras[k])continue;
     const st=[...a.albums.values()].filter(b=>b.type==='studio'),ys=st.map(b=>b.year).filter(Boolean);
     if(st.length<8)continue;
     R.push([a.name,st.length,a.albums.size,ys.length?Math.min(...ys)+'–'+Math.max(...ys):'',genOf(a).slice(0,2).join('・')]);
