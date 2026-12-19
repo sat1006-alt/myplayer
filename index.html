@@ -614,7 +614,13 @@ async function findArt(an,b){
     for(const r of (it&&it.results)||[]){if(!r.artworkUrl100)continue;const y=+String(r.releaseDate||'').slice(0,4)||null;const n=norm(r.collectionName||'');
       if(!(n.includes(t)||t.includes(n)))continue;
       out.push({u:r.artworkUrl100.replace('100x100bb','300x300bb'),big:r.artworkUrl100.replace('100x100bb','600x600bb'),src:'iTunes',name:r.collectionName,y,sc:(n===t?2:0)+(b.year&&y===b.year?1:0)-.5})}
-    return out.sort((x,y)=>y.sc-x.sc).slice(0,8);
+    // 名前が完全一致しない候補は、年が近いものだけ残す（「〜: Live」などの別盤を除く）。ライブ盤でないのに名前に live を含む候補も除く
+    const isLive=b.type==='live';
+    return out.filter(x=>{const n=norm(x.name||'');
+      if(!isLive&&/\blive\b/i.test(x.name||'')&&!/\blive\b/i.test(b.title))return false;
+      if(n===t)return true;
+      return !!(b.year&&x.y&&Math.abs(x.y-b.year)<=1);
+    }).sort((x,y)=>y.sc-x.sc).slice(0,8);
   })();
   artCands.set(k,pr);return pr;
 }
