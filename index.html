@@ -345,6 +345,8 @@ async function fullScan(){
 }
 async function update(){
   const cur0=await iget('cursor');if(!cur0)return fullScan();
+  await readyP;
+  {const arr=await iget('files');if(!arr||!arr.length)return fullScan();files=new Map(arr.map(p=>[p.toLowerCase(),p]));build()}
   const before=snapshot();
   let j;
   try{j=await api('files/list_folder/continue',{cursor:cur0})}
@@ -915,7 +917,9 @@ $('bClear').onclick=async()=>{if(!confirmBtn($('bClear')))return;await iset('pen
 $('bScan').onclick=async()=>{$('bScan').disabled=true;try{await fullScan();show('vScan',0);await ready()}catch(e){log('エラー: '+e.message);show('vMenu',1);$('bScan').disabled=false}};
 function needLogin(){show('vLogin',1);show('vScan',0)}
 
-async function ready(){
+let readyP=Promise.resolve(),readyRes=null;
+async function ready(){readyP=new Promise(r=>readyRes=r);try{await ready0()}finally{readyRes()}}
+async function ready0(){
   [settings,genres,related]=await Promise.all([loadSettings(),loadGenres(),loadSettings('/MusicPlayer/related.json').then(r=>r||{}).catch(()=>({}))]);tov=(await iget('tov'))||{};myEras=(await iget('eras'))||{};
   const arr=await iget('files');files=new Map((arr||[]).map(p=>[p.toLowerCase(),p]));
   build();renderScrub();renderList();setHH();
