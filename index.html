@@ -146,7 +146,10 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
       <h2 id="aName"></h2>
       <div class="msg" id="aStat"></div>
       <div class="chips" id="aGen" style="margin-top:8px"></div>
+      <div class="chips" id="aTabs" style="margin-top:10px"><button class="chip on" data-at="alb">アルバム</button><button class="chip" data-at="rel" id="tRel">関連</button></div>
     </div>
+    <div id="paneRel" class="hide"></div>
+    <div id="paneAlb">
     <div class="card">
       <div class="lbl">種類</div>
       <div class="chips sc seg" id="types"></div>
@@ -162,6 +165,7 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
     </div>
     <div class="msg hide" id="aHint" style="margin:4px 0 2px">アルバム名を押すと曲が開きます。種類（スタジオなど）の文字を押すと種類を直せます。</div>
     <div id="albums"></div>
+    </div>
   </div>
 
   <style>
@@ -211,6 +215,9 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
 #artSheet img{width:min(86vw,420px);aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--line)}
 #artSheet .cap{font-size:12px;color:var(--sub);text-align:center;max-width:420px}
 #artSheet .row{gap:8px;flex-wrap:wrap;justify-content:center}
+.relg{margin:14px 0 6px;font-size:13px;color:var(--sub)}
+.rel{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;padding:10px 12px;margin:0 0 6px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--fg)}
+.rel b{font-size:16px}.rel small{color:var(--sub);font-size:12px}
 #nowT{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #nowS{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 #seek{width:100%;margin:6px 0 0;accent-color:var(--ac);padding:0;border:0;background:none;height:20px}
@@ -406,6 +413,7 @@ function findIn(map,b){let best=null,bs=-1;for(const k of Object.keys(map)){if(!
 const top=o=>Object.entries(o).sort((x,y)=>y[1]-x[1]||(/[A-Z]/.test(y[0][0])-/[A-Z]/.test(x[0][0])))[0][0];
 let migrated=0;
 function build(){
+  byLower=null;
   const m=new Map();
   for(const p of files.values()){
     const a=rel(p);if(a.length<2)continue;
@@ -527,10 +535,28 @@ function openArtist(k){
   $('aName').textContent=cur.name;
   let tr=0;for(const b of cur.albums.values())tr+=b.tracks.length;
   $('aStat').textContent=`アルバム ${cur.albums.size} ・ 曲 ${tr}`;
+  renderRelTab();
   $('aGen').innerHTML=genOf(cur).map(g=>`<span class="pill gp" data-gp="${esc(g)}">${esc(g)}</span>`).join('');
   show('bEraGo',0);show('vList',0);show('vArtist',1);scrollTo(0,0);
   renderEras();renderArtist(true);
 }
+/* ---- 関連アーティスト：/MusicPlayer/related.json（Claude が作る。メンバー共通・別名義のプロジェクトなど）。ライブラリにある組だけ出す ---- */
+let related={},byLower=null;
+function relFor(a){
+  if(!byLower){byLower=new Map();for(const x of model.values())byLower.set(x.name.toLowerCase(),x)}
+  const L=((related.rel||{})[a.name.toLowerCase()])||[];
+  return L.map(([n,why])=>({x:byLower.get(String(n).toLowerCase()),n,why})).filter(r=>r.x&&r.x!==a);
+}
+function renderRelTab(){
+  const R=relFor(cur);$('tRel').textContent=R.length?`関連 ${R.length}`:'関連';$('tRel').disabled=!R.length;
+  setATab('alb');
+  const isP=r=>/^(別名義|メンバーのソロ)/.test(r.why),proj=R.filter(isP),mem=R.filter(r=>!isP(r));
+  const row=r=>`<button class="rel" data-rk="${esc(r.x.key)}"><b>${esc(r.x.name)}</b><small>${esc(r.why)}</small></button>`;
+  $('paneRel').innerHTML=(proj.length?`<div class="relg">ソロ・別名義・プロジェクト</div>${proj.map(row).join('')}`:'')+(mem.length?`<div class="relg">メンバーがつながる組（${mem.length}）</div>${mem.map(row).join('')}`:'')+`<p class="msg" style="margin-top:10px">メンバー情報は今日のアーティストの記録から自動で作った下書きです。違うものがあれば Claude に伝えてください。</p>`;
+}
+function setATab(t){for(const b of $('aTabs').children)b.classList.toggle('on',b.dataset.at===t);show('paneRel',t==='rel');show('paneAlb',t!=='rel')}
+$('aTabs').onclick=e=>{const b=e.target.closest('[data-at]');if(!b||b.disabled)return;setATab(b.dataset.at);scrollTo(0,0)};
+$('paneRel').onclick=e=>{const b=e.target.closest('[data-rk]');if(b)openArtist(b.dataset.rk)};
 function openEra(name){
   const E=erasFor(cur.name);const i=E.findIndex(x=>x.name===name);if(i<0)return;
   sel.eras=new Set([i]);renderEras();renderArtist(true);
@@ -890,7 +916,7 @@ $('bScan').onclick=async()=>{$('bScan').disabled=true;try{await fullScan();show(
 function needLogin(){show('vLogin',1);show('vScan',0)}
 
 async function ready(){
-  [settings,genres]=await Promise.all([loadSettings(),loadGenres()]);tov=(await iget('tov'))||{};myEras=(await iget('eras'))||{};
+  [settings,genres,related]=await Promise.all([loadSettings(),loadGenres(),loadSettings('/MusicPlayer/related.json').then(r=>r||{}).catch(()=>({}))]);tov=(await iget('tov'))||{};myEras=(await iget('eras'))||{};
   const arr=await iget('files');files=new Map((arr||[]).map(p=>[p.toLowerCase(),p]));
   build();renderScrub();renderList();setHH();
   const qa=new URLSearchParams(location.search).get('a');
