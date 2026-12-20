@@ -50,14 +50,21 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
 
   <style>
   #diffTxt,#todoTxt{width:100%;height:160px;font:12px ui-monospace,monospace;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);padding:8px}
+  .mhead{margin:10px 0 4px;font-size:12px;font-weight:700;color:var(--sub);border-left:3px solid var(--ac);padding-left:6px}
   #log{font:12px ui-monospace,monospace;white-space:pre-wrap;color:var(--sub);max-height:120px;overflow:auto;margin-top:8px}
   </style>
   <div id="vMenu" class="card hide">
+    <p class="mhead">ふだん</p>
+    <div class="row"><button id="bUpd" class="p">更新（新しい曲を読み込む）</button></div>
+    <p class="mhead">Claude に渡す</p>
     <div class="row">
-      <button id="bUpd" class="p">更新（新しい曲を読み込む）</button>
-      <button id="bDiff">Claudeに渡す差分</button>
-      <button id="bTodo">時代づけ候補をダウンロード</button>
+      <button id="bDiff">差分（増えた・消えた・手直し）</button>
+      <button id="bTodo">時代づけ候補</button>
       <button id="bTov">種類を手直しした盤</button>
+    </div>
+    <p class="msg" id="hoMsg"></p>
+    <p class="mhead">保守</p>
+    <div class="row">
       <button id="bRescan">全件読み直し</button>
       <button id="bLogout">ログアウト</button>
     </div>
@@ -280,6 +287,19 @@ async function api(ep,arg,retry){
   if(!r.ok){const e=new Error(r.status+' '+await r.text());e.status=r.status;throw e}
   return r.json();
 }
+// Claude への受け渡しファイル。Dropbox アプリに files.content.write があるときだけ書ける（なければコピーで渡す）
+const HANDOFF='/MusicPlayer/handoff/myplayer-handoff.json';
+async function putHandoff(){
+  if(ls.get('mp_nowrite')==='1')return false;
+  const p=(await iget('pending'))||{na:[],nb:[],gb:[]};
+  const body={from:'My Player',at:new Date().toISOString(),pending:p,todo:(typeof todoList==='function'&&model.size)?todoList():[],tov,myEras};
+  try{const t=await token();if(!t)return false;
+    const r=await fetch('https://content.dropboxapi.com/2/files/upload',{method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'application/octet-stream','Dropbox-API-Arg':JSON.stringify({path:HANDOFF,mode:'overwrite',mute:true})},body:new Blob([JSON.stringify(body)])});
+    if(r.ok){ls.set('mp_hoAt',new Date().toLocaleString());return true}
+    const tx=await r.text();if(/missing_scope|files\.content\.write/.test(tx))ls.set('mp_nowrite','1');log('Dropboxに置けませんでした: '+r.status);return false}
+  catch(e){log('Dropboxに置けませんでした: '+e.message);return false}
+}
+function hoNote(ok){$('hoMsg').textContent=ok?`Dropbox に置きました（${ls.get('mp_hoAt')}）。Claude には「My Player の受け渡しを読んで」と言うだけで渡せます。`:(ls.get('mp_nowrite')==='1'?'この端末は Dropbox に書けない設定です（アプリの権限が読み取りだけ）。下に出る文をコピーして Claude に貼ってください。':'')}
 async function loadGenres(){
   // 今日のアーティストの「同期」が /MusicPlayer/genres/ に日付つきで書き出す。いちばん新しいものを使う（なければ従来の genres.json）
   try{const j=await api('files/list_folder',{path:'/MusicPlayer/genres'});const f=j.entries.filter(e=>e['.tag']==='file'&&/^genres-\d+\.json$/.test(e.name)).sort((x,y)=>y.name.localeCompare(x.name))[0];
@@ -801,12 +821,12 @@ $('bSeq').onclick=()=>{const t=chosen();t.length?start(t,false):$('selInfo').tex
 $('bMenu').onclick=()=>show('vMenu',$('vMenu').classList.contains('hide'));
 $('bUpd').onclick=async()=>{
   $('bUpd').disabled=true;
-  try{await update();renderList();if(cur&&model.has(cur.key)){cur=model.get(cur.key);renderArtist(true)}$('bUpd').textContent='更新済み'}
+  try{await update();renderList();if(cur&&model.has(cur.key)){cur=model.get(cur.key);renderArtist(true)}$('bUpd').textContent='更新済み';hoNote(await putHandoff())}
   catch(e){log('更新エラー: '+e.message);if(e.message==='LOGIN')needLogin()}
   $('bUpd').disabled=false;setTimeout(()=>$('bUpd').textContent='更新（新しい曲を読み込む）',3000);
 };
 $('bRescan').onclick=async()=>{if(!confirmBtn($('bRescan')))return;try{await fullScan();build();renderList()}catch(e){log('エラー: '+e.message)}};
-$('bLogout').onclick=()=>{if(!confirmBtn($('bLogout')))return;['mp_at','mp_rt','mp_exp'].forEach(k=>ls.set(k,null));location.reload()};
+$('bLogout').onclick=()=>{if(!confirmBtn($('bLogout')))return;['mp_at','mp_rt','mp_exp','mp_nowrite'].forEach(k=>ls.set(k,null));location.reload()};
 function confirmBtn(b){if(b.dataset.c){delete b.dataset.c;return true}b.dataset.c=1;const t=b.textContent;b.textContent='もう一度押すと実行';setTimeout(()=>{delete b.dataset.c;b.textContent=t},3000);return false}
 $('bDiff').onclick=async()=>{
   const p=(await iget('pending'))||{na:[],nb:[],gb:[]};
@@ -816,7 +836,7 @@ $('bDiff').onclick=async()=>{
   L.push('■消えたアルバム（'+p.gb.length+'）',...p.gb.map(v=>v[0]+' / '+v[1]));
   L.push('■種類を手直ししたアルバム（'+(p.tv||[]).length+'）',...(p.tv||[]).map(v=>(v[2]||v[0])+' → '+LBL[v[1]]+'　['+v[0]+']'));
   const er=p.er||{};L.push('■この端末で作った時代（'+Object.keys(er).length+'組）');for(const [a,es] of Object.entries(er))for(const e of es)L.push(a+' ｜ '+e.name+' ｜ '+(e.titles||e.albums).join(' / '));
-  $('diffTxt').value=L.join('\n');show('diffBox',1);
+  $('diffTxt').value=L.join('\n');show('diffBox',1);hoNote(await putHandoff());
 };
 function todoList(){
   const e=settings.eras||{},ek=new Set(Object.keys(e).map(k=>k.toLowerCase()));
@@ -839,7 +859,7 @@ $('bTodo').onclick=()=>{
   const R=todoList();
   const t=['アーティスト\tスタジオ盤\t全アルバム\t年\tジャンル',...R.map(r=>r.join('\t'))].join('\n');
   $('todoTxt').value=t;$('todoMsg').textContent=`スタジオ盤8枚以上で、時代（Claude調査・★）がまだないアーティスト ${R.length}組。スタジオ盤の多い順です。ファイルをClaudeに渡すか、コピーして貼ってください。`;
-  show('todoBox',1);todoDl(t);
+  show('todoBox',1);putHandoff().then(ok=>{hoNote(ok);if(!ok)todoDl(t)});
 };
 function renderTov(){
   const fp=new Map();for(const a of model.values())for(const b of a.albums.values())fp.set(b.fp,[a,b]);
