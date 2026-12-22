@@ -116,6 +116,9 @@ main{padding:6px 16px;max-width:820px;margin:0 auto}
   .pill.ty i{font-style:normal;opacity:.45;margin-left:2px}
   #undoBar{position:fixed;left:50%;transform:translateX(-50%);bottom:170px;z-index:50;display:none;gap:10px;align-items:center;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 14px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
   #undoBar.on{display:flex}
+  #resumeBar{position:fixed;left:50%;transform:translateX(-50%);bottom:170px;z-index:50;display:none;gap:10px;align-items:center;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 14px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:92vw}
+  #resumeBar.on{display:flex}#resumeBar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #resumeBar button{min-height:32px;font-size:13px;padding:0 12px;flex:none}
   #undoBar button{min-height:32px;font-size:13px;padding:0 12px}
   .pill.ty select{-webkit-appearance:none;appearance:none;background:none;border:0;color:inherit;font:inherit;padding:0;margin:0;cursor:pointer}
   #tovList .r{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
@@ -733,6 +736,20 @@ async function playAt(i){
     if(nx)prefetch(nx).then(b=>{if(b&&queue[qi+1]===nx&&sb.dataset.p===nx&&!sb.src.startsWith('blob:')){sb.src=b;sb.load()}prefetch(queue[qi+2])});
   }catch(e){log('再生エラー: '+e.message);if(e.message==='LOGIN')needLogin()}
 }
+let lastSave=0;
+function savePos(force){const n=Date.now();if(!force&&n-lastSave<5000)return;if(qi<0||!queue.length)return;lastSave=n;ls.set('mp_resume',JSON.stringify({queue,qi,t:au.currentTime||0,at:n}))}
+addEventListener('pagehide',()=>savePos(true));document.addEventListener('visibilitychange',()=>{if(document.hidden)savePos(true)});
+function offerResume(){
+  if(qi>=0)return;let r;try{r=JSON.parse(ls.get('mp_resume')||'null')}catch(e){}
+  if(!r||!r.queue||!r.queue[r.qi]||Date.now()-r.at>2*864e5)return;
+  const nm=r.queue[r.qi].split('/').pop().replace(/\.[^.]+$/,'');
+  let u=$('resumeBar');if(!u){u=document.createElement('div');u.id='resumeBar';u.innerHTML='<span></span><button>続きから再生</button><button aria-label="閉じる">×</button>';document.body.appendChild(u)}
+  u.querySelector('span').textContent='前回の続き：'+nm+'（'+fmt(r.t)+'）';
+  const [b1,b2]=u.querySelectorAll('button');
+  b1.onclick=async()=>{u.classList.remove('on');queue=r.queue;await playAt(r.qi);try{au.currentTime=r.t}catch(e){}};
+  b2.onclick=()=>u.classList.remove('on');
+  u.classList.add('on');
+}
 let prevQ=null,undoT=null;
 function keepPrev(){prevQ=(qi>=0&&queue.length)?{queue:queue.slice(),qi,t:au.currentTime||0}:null}
 function offerUndo(){
@@ -749,7 +766,7 @@ function start(tracks,shuffle){
 const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
 let seeking=false;
 function bindAu(el){
-  el.ontimeupdate=()=>{if(el!==au||seeking)return;$('tCur').textContent=fmt(au.currentTime);$('tDur').textContent=fmt(au.duration);$('seek').value=au.duration?Math.round(au.currentTime/au.duration*1000):0};
+  el.ontimeupdate=()=>{if(el!==au||seeking)return;savePos();$('tCur').textContent=fmt(au.currentTime);$('tDur').textContent=fmt(au.duration);$('seek').value=au.duration?Math.round(au.currentTime/au.duration*1000):0};
   el.onplay=()=>{if(el===au)setPI(true)};
   el.onpause=()=>{if(el===au)setPI(false)};
   el.onended=()=>{if(el===au)playAt(qi+1)};
@@ -922,7 +939,7 @@ async function ready(){readyP=new Promise(r=>readyRes=r);try{await ready0()}fina
 async function ready0(){
   [settings,genres,related]=await Promise.all([loadSettings(),loadGenres(),loadSettings('/MusicPlayer/related.json').then(r=>r||{}).catch(()=>({}))]);tov=(await iget('tov'))||{};myEras=(await iget('eras'))||{};
   const arr=await iget('files');files=new Map((arr||[]).map(p=>[p.toLowerCase(),p]));
-  build();renderScrub();renderList();setHH();
+  build();renderScrub();renderList();setHH();offerResume();
   const qa=new URLSearchParams(location.search).get('a');
   if(qa){const n=norm(qa),al=(genres.aliases||{});const hit=[...model.values()].find(x=>norm(x.name)===n)||[...model.values()].find(x=>al[norm(x.name)]===n);if(hit){openArtist(hit.key);const qe=new URLSearchParams(location.search).get('e');if(qe)openEra(qe)}else{$('q').value=qa;renderList()}}
 }
