@@ -318,12 +318,16 @@ async function loadGenres(){
   return loadSettings('/MusicPlayer/genres.json');
 }
 async function loadSettings(path=SETTINGS){
+  // 設定ファイルは端末に取っておき、Dropbox 側が変わったとき（rev が違うとき）だけ読み直す。通信が切れていても前回の分で動く
+  const ck='jc:'+path.toLowerCase();let c=null;try{c=await iget(ck)}catch(e){}
   try{
+    const m=await api('files/get_metadata',{path});
+    if(c&&c.rev===m.rev)return c.data;
     const t=await token();
     const r=await fetch('https://content.dropboxapi.com/2/files/download',{method:'POST',headers:{Authorization:'Bearer '+t,'Dropbox-API-Arg':JSON.stringify({path})}});
-    if(r.ok)return await r.json();
+    if(r.ok){const d=await r.json();try{await iset(ck,{rev:m.rev,data:d})}catch(e){}return d}
   }catch(e){}
-  return {};
+  return c?c.data:{};
 }
 
 /* ---- 曲の一覧 ---- */
@@ -732,8 +736,8 @@ async function playAt(i){
     if('mediaSession' in navigator)navigator.mediaSession.playbackState=ok?'playing':'paused';
     setMeta(p);
     const nx=queue[i+1];
-    if(nx&&sb.dataset.p!==nx){const u=blobs.get(nx)||await link(nx).catch(()=>null);if(u&&queue[qi+1]===nx){sb.dataset.p=nx;sb.src=u;sb.preload='auto';sb.load()}}
-    if(nx)prefetch(nx).then(b=>{if(b&&queue[qi+1]===nx&&sb.dataset.p===nx&&!sb.src.startsWith('blob:')){sb.src=b;sb.load()}prefetch(queue[qi+2])});
+    // 次の曲は1回だけ取り寄せる（以前は「先読み」と「まるごと取得」で2回、さらに2曲先も取っていた）
+    if(nx&&sb.dataset.p!==nx)prefetch(nx).then(async b=>{if(queue[qi+1]!==nx||sb.dataset.p===nx)return;const u=b||await link(nx).catch(()=>null);if(u){sb.dataset.p=nx;sb.src=u;sb.preload=b?'auto':'metadata';sb.load()}});
   }catch(e){log('再生エラー: '+e.message);if(e.message==='LOGIN')needLogin()}
 }
 let lastSave=0;
