@@ -663,12 +663,15 @@ async function findArt(an,b){
   const k=artKey(an,b);if(artCands.has(k))return artCands.get(k);
   const pr=(async()=>{
     const t=norm(b.title),out=[];
+    // シングル・EP の絵は、手元の盤も曲数が少ない（4曲以下）ときだけ候補にする（アルバムと同名のシングルを拾わないため）
+    const small=(b.tracks&&b.tracks.length||99)<=4;
     const mb=await mbGet('https://musicbrainz.org/ws/2/release-group/?'+new URLSearchParams({query:`releasegroup:"${lq(b.title)}" AND artist:"${lq(an)}"`,fmt:'json',limit:'8'}));
-    for(const g of (mb&&mb['release-groups'])||[]){if((g.score||0)<70)continue;const y=+String(g['first-release-date']||'').slice(0,4)||null;
-      out.push({u:`https://coverartarchive.org/release-group/${g.id}/front-250`,big:`https://coverartarchive.org/release-group/${g.id}/front-500`,src:'MusicBrainz',name:g.title,y,sc:(norm(g.title)===t?2:0)+(b.year&&y===b.year?1:0)})}
+    for(const g of (mb&&mb['release-groups'])||[]){if((g.score||0)<70)continue;const pt=g['primary-type']||'';if(!small&&/^(single|ep)$/i.test(pt))continue;const y=+String(g['first-release-date']||'').slice(0,4)||null;
+      out.push({u:`https://coverartarchive.org/release-group/${g.id}/front-250`,big:`https://coverartarchive.org/release-group/${g.id}/front-500`,src:'MusicBrainz',name:g.title,y,sc:(norm(g.title)===t?2:0)+(b.year&&y===b.year?1:0)+(pt==='Album'?.3:0)})}
     const it=await fetch('https://itunes.apple.com/search?'+new URLSearchParams({term:an+' '+b.title,entity:'album',limit:'8',country:'JP'})).then(r=>r.ok?r.json():null).catch(()=>null);
     for(const r of (it&&it.results)||[]){if(!r.artworkUrl100)continue;const y=+String(r.releaseDate||'').slice(0,4)||null;const n=norm(r.collectionName||'');
       if(!(n.includes(t)||t.includes(n)))continue;
+      if(!small&&(/\s-\s(single|ep)$/i.test(r.collectionName||'')||(r.trackCount&&r.trackCount<=4)))continue;
       out.push({u:r.artworkUrl100.replace('100x100bb','300x300bb'),big:r.artworkUrl100.replace('100x100bb','600x600bb'),src:'iTunes',name:r.collectionName,y,sc:(n===t?2:0)+(b.year&&y===b.year?1:0)-.5})}
     // 名前が完全一致しない候補は、年が近いものだけ残す（「〜: Live」などの別盤を除く）。ライブ盤でないのに名前に live を含む候補も除く
     const isLive=b.type==='live';
